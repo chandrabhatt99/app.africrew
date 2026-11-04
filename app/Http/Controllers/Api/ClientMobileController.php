@@ -54,6 +54,12 @@ class ClientMobileController extends Controller
             ['token' => Hash::make($resetToken), 'created_at' => now()]
         );
 
+        try {
+            \App\Services\EmailNotificationService::sendPasswordReset($user->email, $user->name, $resetToken);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Client password reset mail dispatch error: ' . $e->getMessage());
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Password reset instructions have been sent to your email.',

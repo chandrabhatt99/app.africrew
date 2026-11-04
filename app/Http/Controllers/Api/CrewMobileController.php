@@ -62,6 +62,16 @@ class CrewMobileController extends Controller
             ['token' => Hash::make($resetToken), 'created_at' => now()]
         );
 
+        try {
+            \App\Services\EmailNotificationService::sendPasswordReset(
+                $professional->email,
+                $professional->first_name ?: $professional->full_name,
+                $resetToken
+            );
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Crew password reset mail dispatch error: ' . $e->getMessage());
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Password reset instructions have been sent to your email.',
@@ -1423,5 +1433,40 @@ class CrewMobileController extends Controller
             'message' => 'Support ticket created successfully. Our team will contact you shortly.',
             'ticket' => $ticket,
         ], 201);
+    }
+
+    /**
+     * Submit Completed Profile for Administrator Review.
+     */
+    public function submitForReview(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        if ($crew->completion_percentage < 60) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Your profile must be at least 60% complete before submitting for review.',
+                'completion_percentage' => $crew->completion_percentage,
+                'next_requirement' => $crew->next_incomplete_requirement,
+            ], 422);
+        }
+
+        $crew->update([
+            'submitted_for_review_at' => now(),
+            'status' => 'pending',
+            'is_onboarded' => true,
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Your profile has been submitted for review! Our team will review your application within 24-48 hours.',
+            'pipeline_status' => $crew->pipeline_status,
+            'completion_percentage' => $crew->completion_percentage,
+            'submitted_for_review_at' => $crew->submitted_for_review_at?->toIso8601String(),
+            'crew' => $crew->fresh(),
+        ], 200);
     }
 }

@@ -46,6 +46,12 @@ class ClientApiController extends Controller
             'api_token' => hash('sha256', $apiToken),
         ]);
 
+        try {
+            \App\Services\EmailNotificationService::sendClientWelcome($user);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Client welcome mail dispatch error: ' . $e->getMessage());
+        }
+
         return response()->json([
             'status' => true,
             'message' => 'Client registered successfully.',

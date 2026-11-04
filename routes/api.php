@@ -76,6 +76,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/profile/referees', [CrewMobileController::class, 'updateReferees']);
         Route::post('/profile/referees/{index}/resend', [CrewMobileController::class, 'resendRefereeVerification']);
         Route::post('/profile/upload-documents', [CrewMobileController::class, 'uploadDocuments']);
+        Route::post('/profile/submit', [CrewMobileController::class, 'submitForReview']);
         Route::post('/skills/suggest', [CrewMobileController::class, 'suggestSkill']);
 
         // Shifts & Gig Management

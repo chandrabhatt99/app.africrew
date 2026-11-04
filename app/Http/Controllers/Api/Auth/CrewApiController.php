@@ -61,7 +61,14 @@ class CrewApiController extends Controller
             'is_onboarded' => true,
             'status' => 'approved',
             'api_token' => hash('sha256', $apiToken),
+            'verification_token' => Str::random(40),
         ]);
+
+        try {
+            \App\Services\EmailNotificationService::sendApplicationReceivedToCrew($professional);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Registration mail dispatch error: ' . $e->getMessage());
+        }
 
         return response()->json([
             'status' => true,
@@ -179,19 +186,67 @@ class CrewApiController extends Controller
                 'email' => $professional->email,
                 'phone' => $professional->phone,
                 'gender' => $professional->gender,
+                'date_of_birth' => $professional->date_of_birth ? (is_string($professional->date_of_birth) ? substr($professional->date_of_birth, 0, 10) : $professional->date_of_birth->format('Y-m-d')) : null,
                 'category' => $professional->category,
                 'city' => $professional->city,
                 'state' => $professional->state,
                 'country' => $professional->country,
-                'skills' => $professional->skills,
+                'other_cities' => is_array($professional->other_cities) ? $professional->other_cities : [],
                 'about' => $professional->about,
+                'experience_summary' => $professional->experience_summary,
+                'my_update' => $professional->my_update,
+                'lets_connect' => $professional->lets_connect,
                 'highlight_quote' => $professional->highlight_quote,
+                'skills' => $professional->skills,
+                'skills_array' => !empty($professional->skills) ? array_values(array_filter(array_map('trim', explode(',', (string)$professional->skills)))) : [],
+                'featured_skills' => is_array($professional->featured_skills) ? $professional->featured_skills : [],
+                'expertises' => is_array($professional->expertises) ? $professional->expertises : [],
+                'education' => is_array($professional->education) ? array_values(array_map(function ($ed) {
+                    $item = is_string($ed) ? json_decode($ed, true) : $ed;
+                    if (is_array($item)) {
+                        $item['document_url'] = !empty($item['document']) ? get_storage_url($item['document']) : null;
+                    }
+                    return $item;
+                }, $professional->education)) : [],
+                'show_education_on_cv' => (bool)$professional->show_education_on_cv,
+                'experience_records' => is_array($professional->experience_records) ? array_values(array_map(function ($rec) {
+                    $item = is_string($rec) ? json_decode($rec, true) : $rec;
+                    if (is_array($item)) {
+                        $item['document_url'] = !empty($item['document']) ? get_storage_url($item['document']) : null;
+                    }
+                    return $item;
+                }, $professional->experience_records)) : [],
+                'experience_years' => $professional->experience_years,
+                'profile_photo' => $professional->profile_photo,
+                'profile_photo_url' => $professional->profile_photo_url,
+                'cover_photo' => $professional->cover_photo,
+                'cover_photo_url' => $professional->cover_photo_url,
+                'gallery_photos' => is_array($professional->gallery_photos) ? array_values(array_map(fn($p) => get_storage_url($p), $professional->gallery_photos)) : [],
+                'gallery' => is_array($professional->gallery_photos) ? array_values(array_map(fn($p) => ['path' => $p, 'url' => get_storage_url($p)], $professional->gallery_photos)) : [],
+                'resume' => $professional->resume,
+                'resume_url' => $professional->resume ? get_storage_url($professional->resume) : null,
+                'government_id' => $professional->government_id,
+                'government_id_url' => $professional->government_id ? get_storage_url($professional->government_id) : null,
                 'hourly_rate' => (float)$professional->hourly_rate,
                 'one_day_rate' => (float)$professional->one_day_rate,
-                'rate_type' => $professional->rate_type,
-                'currency' => $professional->currency,
-                'profile_photo_url' => $professional->profile_photo_url,
-                'cover_photo_url' => $professional->cover_photo_url,
+                'half_day_rate' => (float)$professional->half_day_rate,
+                'full_day_rate' => (float)$professional->full_day_rate,
+                'two_day_rate' => (float)$professional->two_day_rate,
+                'rehearsal_rate' => (float)$professional->rehearsal_rate,
+                'rate_type' => $professional->rate_type ?: 'fixed',
+                'currency' => $professional->currency ?: 'KES',
+                'working_hours' => $professional->working_hours ? (int)$professional->working_hours : 8,
+                'rehearsal_option' => $professional->rehearsal_option ?: 'not_applicable',
+                'has_multi_day_discount' => (bool)$professional->has_multi_day_discount,
+                'multi_day_discount_pct' => (float)$professional->multi_day_discount_pct,
+                'multi_day_min_days' => $professional->multi_day_min_days ? (int)$professional->multi_day_min_days : 3,
+                'booking_policy' => $professional->booking_policy,
+                'assignment_types' => is_array($professional->assignment_types) ? $professional->assignment_types : [],
+                'preferred_locations' => is_array($professional->preferred_locations) ? $professional->preferred_locations : [],
+                'availability' => $professional->availability,
+                'availability_dates' => is_array($professional->availability_dates) ? $professional->availability_dates : [],
+                'blocked_dates' => is_array($professional->blocked_dates) ? $professional->blocked_dates : [],
+                'referees' => is_array($professional->referees) ? array_values(array_map(function ($ref) { return is_string($ref) ? json_decode($ref, true) : $ref; }, $professional->referees)) : [],
                 'average_rating' => (float)$professional->average_rating,
                 'reviews_count' => $professional->reviews_count,
                 'completed_gigs_count' => $professional->completed_gigs_count,
@@ -202,6 +257,10 @@ class CrewApiController extends Controller
                 'payment_details' => $professional->payment_details,
                 'is_onboarded' => (bool)$professional->is_onboarded,
                 'status' => $professional->status,
+                'pipeline_status' => $professional->pipeline_status,
+                'completion_percentage' => $professional->completion_percentage,
+                'next_requirement' => $professional->next_incomplete_requirement,
+                'submitted_for_review_at' => $professional->submitted_for_review_at?->toIso8601String(),
             ],
         ], 200);
     }
