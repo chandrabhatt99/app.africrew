@@ -1445,6 +1445,16 @@ class CrewMobileController extends Controller
             return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
         }
 
+        if (empty($crew->resume) || !Storage::disk('public')->exists($crew->resume)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Upload a valid resume (PDF, DOC, or DOCX, up to 10 MB) before submitting your profile for review.',
+                'errors' => [
+                    'resume' => ['A valid resume file is required before submitting for review.'],
+                ],
+            ], 422);
+        }
+
         if ($crew->completion_percentage < 60) {
             return response()->json([
                 'status' => false,

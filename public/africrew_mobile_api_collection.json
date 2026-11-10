@@ -160,6 +160,56 @@
                             }
                         },
                         {
+                            "name": "Client Google Login",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "var jsonData = pm.response.json();",
+                                            "if (jsonData && jsonData.token) {",
+                                            "    pm.environment.set(\"clientToken\", jsonData.token);",
+                                            "    pm.collectionVariables.set(\"clientToken\", jsonData.token);",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"id_token\": \"GOOGLE_ID_TOKEN_FROM_NATIVE_SIGN_IN\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/client/google-login",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "client",
+                                        "google-login"
+                                    ]
+                                },
+                                "description": "Sign in or create a client using a Google OpenID Connect ID token. The backend verifies its signature, issuer, expiration, audience, and verified email with Google. The token audience must match GOOGLE_CLIENT_ID. Saves the AfriCrew API token to {{clientToken}}."
+                            }
+                        },
+                        {
                             "name": "Get Client Profile",
                             "request": {
                                 "method": "GET",
@@ -1059,6 +1109,56 @@
                             }
                         },
                         {
+                            "name": "Crew Google Login",
+                            "event": [
+                                {
+                                    "listen": "test",
+                                    "script": {
+                                        "type": "text/javascript",
+                                        "exec": [
+                                            "var jsonData = pm.response.json();",
+                                            "if (jsonData && jsonData.token) {",
+                                            "    pm.environment.set(\"crewToken\", jsonData.token);",
+                                            "    pm.collectionVariables.set(\"crewToken\", jsonData.token);",
+                                            "}"
+                                        ]
+                                    }
+                                }
+                            ],
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"id_token\": \"GOOGLE_ID_TOKEN_FROM_NATIVE_SIGN_IN\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/google-login",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "google-login"
+                                    ]
+                                },
+                                "description": "Sign in or create a crew account using a Google OpenID Connect ID token. The backend verifies its signature, issuer, expiration, audience, and verified email with Google. The token audience must match GOOGLE_CLIENT_ID. New crew accounts are created pending profile onboarding. Saves the AfriCrew API token to {{crewToken}}."
+                            }
+                        },
+                        {
                             "name": "Get Crew Profile",
                             "request": {
                                 "method": "GET",
@@ -1550,7 +1650,7 @@
                                             "key": "resume",
                                             "type": "file",
                                             "src": "",
-                                            "description": "Curriculum Vitae / Resume (PDF)"
+                                            "description": "Required before profile review: PDF, DOC, or DOCX, maximum 10 MB"
                                         },
                                         {
                                             "key": "government_id",
@@ -1573,7 +1673,39 @@
                                         "upload-documents"
                                     ]
                                 },
-                                "description": "Upload Avatar photo, Cover photo, Resume CV, and Government ID document for KYC."
+                                "description": "Multipart upload. Resume accepts PDF, DOC, or DOCX up to 10 MB. Profile photo and cover photo accept images up to 5 MB; government ID accepts PDF/JPG/JPEG/PNG up to 10 MB. Resume upload is optional while saving a draft but required before review submission. Invalid files return HTTP 422 with field errors."
+                            }
+                        },
+                        {
+                            "name": "Submit Crew Profile for Review",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "******",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/profile/submit",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "profile",
+                                        "submit"
+                                    ]
+                                },
+                                "description": "Submit the authenticated crew profile for review. Requires an uploaded resume (PDF, DOC, or DOCX, maximum 10 MB) that still exists on the server and at least 60% profile completion. HTTP 422 returns errors.resume when the resume is missing or unavailable; otherwise it returns completion_percentage and next_requirement when the completion threshold is unmet."
                             }
                         },
                         {
