@@ -31,3 +31,35 @@ if (!function_exists('get_storage_url')) {
         return asset('storage/' . $cleanPath);
     }
 }
+
+if (!function_exists('platform_currency')) {
+    /**
+     * Get the global platform currency configured in System Settings or .env.
+     */
+    function platform_currency(): string
+    {
+        try {
+            if (class_exists(\App\Models\SystemSetting::class)) {
+                $sym = \App\Models\SystemSetting::get('currency_symbol');
+                if (!empty($sym) && $sym !== '$') {
+                    return $sym;
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return env('PAYSTACK_CURRENCY', 'KES');
+    }
+}
+
+if (!function_exists('format_currency')) {
+    /**
+     * Format a numerical amount using the global platform currency or explicit currency.
+     */
+    function format_currency($amount, ?string $currency = null, int $decimals = 2): string
+    {
+        $curr = $currency ?: platform_currency();
+        return $curr . ' ' . number_format((float) $amount, $decimals);
+    }
+}
+

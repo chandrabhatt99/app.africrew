@@ -1,6 +1,13 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $loggedProfId = session('professional_id');
+    $currentUser = auth()->user();
+    if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+        $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+    }
+@endphp
 <div class="bg-[#FAF9F6] text-slate-900 min-h-screen py-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto space-y-6">
 
@@ -233,14 +240,20 @@
                                 <a href="{{ route('crew.show', $p) }}" class="w-full text-center py-2 px-3 rounded-xl border border-slate-300 text-slate-800 font-extrabold text-xs hover:bg-slate-900 hover:text-white transition-all shadow-2xs text-decoration-none block">
                                     View Profile
                                 </a>
-                                <button type="button" onclick="addCrewToTeamBasket({{ json_encode([
-                                    'id' => $p->id,
-                                    'full_name' => $p->full_name,
-                                    'profile_photo_url' => $avatarUrl,
-                                    'category' => $p->category ?: 'Event Usher'
-                                ]) }})" class="w-full py-2 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-extrabold text-xs hover:bg-amber-500 hover:text-slate-950 transition-all flex items-center justify-center gap-1">
-                                    <span>⊕ Add to Team</span>
-                                </button>
+                                @if($loggedProfId && $p->id == $loggedProfId)
+                                    <div class="w-full py-2 px-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-extrabold text-xs flex items-center justify-center gap-1 cursor-default" title="You cannot hire yourself">
+                                        <span>★ Your Profile</span>
+                                    </div>
+                                @else
+                                    <button type="button" onclick="addCrewToTeamBasket({{ json_encode([
+                                        'id' => $p->id,
+                                        'full_name' => $p->full_name,
+                                        'profile_photo_url' => $avatarUrl,
+                                        'category' => $p->category ?: 'Event Usher'
+                                    ]) }})" class="w-full py-2 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-extrabold text-xs hover:bg-amber-500 hover:text-slate-950 transition-all flex items-center justify-center gap-1">
+                                        <span>⊕ Add to Team</span>
+                                    </button>
+                                @endif
                             </div>
 
                         </div>

@@ -155,6 +155,7 @@ class ProfessionalController extends Controller
      */
     public function publicShow(Request $request, $professional)
     {
+        $professional = ltrim($professional, '@');
         $model = null;
 
         // 1. Try resolving by username
@@ -262,45 +263,54 @@ class ProfessionalController extends Controller
         return response()->json([
             'valid' => true,
             'message' => 'Username handle is available!',
-            'short_link' => 'mycv.ac/' . $username
+            'short_link' => 'africrew.com/' . $username
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $phoneUtil = PhoneNumberUtil::getInstance();
+        $hasLibPhone = class_exists(\libphonenumber\PhoneNumberUtil::class);
+        $phoneUtil = $hasLibPhone ? \libphonenumber\PhoneNumberUtil::getInstance() : null;
+
+        $countryRule = ['required', 'string', 'size:2'];
+        if ($phoneUtil) {
+            $countryRule[] = Rule::in($phoneUtil->getSupportedRegions());
+        } else {
+            $countryRule[] = 'regex:/^[A-Z]{2}$/i';
+        }
+
+        $phoneRules = [
+            'required',
+            'string',
+            'max:20',
+            'regex:/^\+[1-9]\d{6,14}$/',
+        ];
+
+        if ($phoneUtil) {
+            $phoneRules[] = function (string $attribute, mixed $value, \Closure $fail) use ($phoneUtil, $request): void {
+                if (!is_string($value)) {
+                    $fail('Enter a valid phone number for the selected country.');
+                    return;
+                }
+
+                try {
+                    $number = $phoneUtil->parse($value);
+                    if (!$phoneUtil->isValidNumberForRegion($number, strtoupper($request->input('phone_country_iso2', '')))) {
+                        $fail('Enter a valid phone number for the selected country.');
+                    }
+                } catch (\Throwable) {
+                    $fail('Enter a valid phone number for the selected country.');
+                }
+            };
+        }
 
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'username' => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z0-9_\-]+$/', 'unique:professionals,username'],
             'category' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:150', 'unique:professionals,email'],
-            'phone_country_iso2' => ['required', 'string', 'size:2', Rule::in($phoneUtil->getSupportedRegions())],
-            'phone' => [
-                'required',
-                'string',
-                'max:16',
-                'regex:/^\+[1-9]\d{6,14}$/',
-                function (string $attribute, mixed $value, \Closure $fail) use ($phoneUtil, $request): void {
-                    if (!is_string($value)) {
-                        $fail('Enter a valid phone number for the selected country.');
-
-                        return;
-                    }
-
-                    try {
-                        $number = $phoneUtil->parse($value);
-                    } catch (NumberParseException) {
-                        $fail('Enter a valid phone number for the selected country.');
-
-                        return;
-                    }
-
-                    if (!$phoneUtil->isValidNumberForRegion($number, strtoupper($request->input('phone_country_iso2', '')))) {
-                        $fail('Enter a valid phone number for the selected country.');
-                    }
-                },
-            ],
+            'phone_country_iso2' => $countryRule,
+            'phone' => $phoneRules,
             'password' => ['required', Password::min(8)->mixedCase()->numbers()->symbols(), 'confirmed'],
             'terms' => ['accepted'],
         ]);
@@ -323,6 +333,16 @@ class ProfessionalController extends Controller
             'city' => 'Nairobi',
         ]);
 
+        \App\Models\User::firstOrCreate(
+            ['email' => $professional->email],
+            [
+                'name' => $professional->full_name,
+                'password' => $professional->password,
+                'role' => 'professional',
+                'email_verified_at' => null,
+            ]
+        );
+
         $request->session()->put('pending_email', $professional->email);
         $request->session()->put('submitted_name', $professional->full_name);
         $request->session()->put('submitted_email', $professional->email);
@@ -334,6 +354,8 @@ class ProfessionalController extends Controller
             return redirect()->route('staff.verify.notice')
                 ->with('error', 'Your account was created, but we could not send the verification email. Please request a new link below.');
         }
+
+        \App\Services\SmsNotificationService::sendCrewRegistrationWelcome($professional);
 
         return redirect()->route('staff.verify.notice')->with('success', 'Account created! Check your email and verify your address to continue building your crew resume.');
     }

@@ -1,4 +1,11 @@
 <!-- FLOATING MULTI-CREW SELECTION BASKET / TEAM DRAWER (PDF PAGE 4 SPECIFICATION NOTE) -->
+@php
+    $loggedProfId = session('professional_id');
+    $currentUser = auth()->user();
+    if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+        $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+    }
+@endphp
 <div id="multi-crew-basket-drawer" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-8 z-40 hidden max-w-xl w-full bg-slate-900/95 backdrop-blur-xl border border-slate-700 text-white rounded-3xl p-4 shadow-2xl transition-all duration-300 transform translate-y-0">
     <div class="flex items-center justify-between gap-4">
         
@@ -31,7 +38,12 @@
 </div>
 
 <script>
+window.currentLoggedProfId = {{ $loggedProfId ? $loggedProfId : 'null' }};
 let teamBasket = JSON.parse(localStorage.getItem('africrew_team_basket') || '[]');
+if (window.currentLoggedProfId) {
+    teamBasket = teamBasket.filter(item => item.id != window.currentLoggedProfId);
+    localStorage.setItem('africrew_team_basket', JSON.stringify(teamBasket));
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     renderTeamBasketUI();
@@ -39,6 +51,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function addCrewToTeamBasket(crew) {
     if (!crew || !crew.id) return;
+    if (window.currentLoggedProfId && crew.id == window.currentLoggedProfId) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Your Own Profile',
+                text: 'You cannot hire or add yourself to the team basket.',
+                confirmButtonColor: '#FF6B00'
+            });
+        } else {
+            alert('You cannot hire or add yourself to the team basket.');
+        }
+        return;
+    }
     const exists = teamBasket.some(item => item.id === crew.id);
     if (!exists) {
         teamBasket.push({

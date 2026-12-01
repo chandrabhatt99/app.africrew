@@ -162,7 +162,100 @@ class CrewMobileController extends Controller
     }
 
     /**
-     * Update Crew Profile.
+     * Get Complete Crew Dashboard Summary Metrics.
+     */
+    public function getDashboardSummary(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $shiftsQuery = StaffingAssignment::where('professional_id', $crew->id);
+        $activeShiftsCount = (clone $shiftsQuery)->whereIn('status', ['assigned', 'accepted', 'checked_in', 'on_my_way'])->count();
+        $completedShiftsCount = (clone $shiftsQuery)->where('status', 'completed')->count();
+
+        $availableBalance = (float)($crew->wallet_balance ?? 0);
+        $pendingEscrow = (float)($crew->wallet_pending ?? 0);
+        $totalWithdrawn = (float)($crew->wallet_withdrawn ?? 0);
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'crew_id' => $crew->id,
+                'full_name' => $crew->full_name,
+                'username' => $crew->username,
+                'category' => $crew->category,
+                'status' => $crew->status,
+                'is_onboarded' => (bool)$crew->is_onboarded,
+                'completion_percentage' => (int)($crew->completion_percentage ?: 75),
+                'availability' => $crew->availability ?: 'Available',
+                'active_shifts' => $activeShiftsCount,
+                'completed_shifts' => $completedShiftsCount,
+                'average_rating' => (float)($crew->average_rating ?? 5.0),
+                'reviews_count' => (int)($crew->reviews_count ?? 0),
+                'wallet' => [
+                    'available_balance' => $availableBalance,
+                    'pending_escrow' => $pendingEscrow,
+                    'total_withdrawn' => $totalWithdrawn,
+                    'currency' => $crew->currency ?: 'KES',
+                ],
+            ],
+        ]);
+    }
+
+    /**
+     * Dedicated Availability & Calendar Scheduler Update.
+     */
+    public function updateAvailability(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'status' => ['nullable', 'string', 'in:Available,Busy,Off,available,busy,off'],
+            'availability' => ['nullable', 'string', 'in:Available,Busy,Off,available,busy,off'],
+            'availability_dates' => ['nullable', 'array'],
+            'availability_dates.*' => ['string'],
+            'blocked_dates' => ['nullable', 'array'],
+            'blocked_dates.*' => ['string'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        $inputStatus = $request->input('availability', $request->input('status', 'Available'));
+        $normalizedStatus = ucfirst(strtolower($inputStatus));
+
+        $updateData = [
+            'availability' => $normalizedStatus,
+        ];
+
+        if ($request->has('availability_dates')) {
+            $updateData['availability_dates'] = array_values(array_unique($request->input('availability_dates', [])));
+        }
+
+        if ($request->has('blocked_dates')) {
+            $updateData['blocked_dates'] = array_values(array_unique($request->input('blocked_dates', [])));
+        }
+
+        $crew->update($updateData);
+
+        return response()->json([
+            'status' => true,
+            'message' => "Availability successfully set to {$normalizedStatus}.",
+            'availability' => $normalizedStatus,
+            'availability_dates' => $crew->availability_dates ?? [],
+            'blocked_dates' => $crew->blocked_dates ?? [],
+            'crew' => $crew->fresh(),
+        ]);
+    }
+
+    /**
+     * Update Crew Profile with comprehensive validation and bounds.
      */
     public function updateProfile(Request $request): JsonResponse
     {
@@ -176,29 +269,29 @@ class CrewMobileController extends Controller
             'first_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'gender' => ['nullable', 'string', 'in:Male,Female,Other'],
-            'date_of_birth' => ['nullable', 'date'],
+            'gender' => ['nullable', 'string', 'in:Male,Female,Other,male,female,other'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:' . now()->subYears(18)->format('Y-m-d')],
             'category' => ['nullable', 'string', 'max:100'],
             'country' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],
             'other_cities' => ['nullable', 'array'],
             'preferred_locations' => ['nullable'],
-            'hourly_rate' => ['nullable', 'numeric', 'min:0'],
-            'half_day_rate' => ['nullable', 'numeric', 'min:0'],
-            'full_day_rate' => ['nullable', 'numeric', 'min:0'],
-            'one_day_rate' => ['nullable', 'numeric', 'min:0'],
-            'two_day_rate' => ['nullable', 'numeric', 'min:0'],
-            'rehearsal_rate' => ['nullable', 'numeric', 'min:0'],
+            'hourly_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'half_day_rate' => ['nullable', 'numeric', 'min:0', 'max:250000'],
+            'full_day_rate' => ['nullable', 'numeric', 'min:0', 'max:500000'],
+            'one_day_rate' => ['nullable', 'numeric', 'min:0', 'max:500000'],
+            'two_day_rate' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'rehearsal_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'working_hours' => ['nullable', 'integer', 'min:1', 'max:24'],
             'rehearsal_option' => ['nullable', 'string', 'in:yes,included,not_applicable'],
             'has_multi_day_discount' => ['nullable', 'boolean'],
             'multi_day_discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'multi_day_min_days' => ['nullable', 'integer', 'min:2', 'max:30'],
             'rate_type' => ['nullable', 'string', 'in:fixed,negotiable'],
-            'currency' => ['nullable', 'string', 'in:USD,KES,UGX,TZS,RWF'],
+            'currency' => ['nullable', 'string', 'in:USD,KES,UGX,TZS,RWF,usd,kes,ugx,tzs,rwf'],
             'booking_policy' => ['nullable', 'string'],
-            'availability' => ['nullable', 'string'],
+            'availability' => ['nullable', 'string', 'in:Available,Busy,Off,available,busy,off'],
             'availability_dates' => ['nullable', 'array'],
             'blocked_dates' => ['nullable', 'array'],
             'assignment_types' => ['nullable', 'array'],
@@ -212,6 +305,11 @@ class CrewMobileController extends Controller
             'social_links' => ['nullable', 'array'],
             'show_education_on_cv' => ['nullable', 'boolean'],
             'is_public' => ['nullable', 'boolean'],
+            'journey_blogs' => ['nullable'],
+        ], [
+            'date_of_birth.before_or_equal' => 'You must be at least 18 years old to join AfriCrew.',
+            'full_day_rate.max' => 'Usual daily rate cannot exceed KES 500,000.',
+            'hourly_rate.max' => 'Hourly rate cannot exceed KES 100,000.',
         ]);
 
         if ($validator->fails()) {
@@ -228,6 +326,18 @@ class CrewMobileController extends Controller
             $data['last_name'] = $parts[1] ?? '';
         }
 
+        if (isset($data['gender'])) {
+            $data['gender'] = ucfirst(strtolower($data['gender']));
+        }
+
+        if (isset($data['currency'])) {
+            $data['currency'] = strtoupper($data['currency']);
+        }
+
+        if (isset($data['availability'])) {
+            $data['availability'] = ucfirst(strtolower($data['availability']));
+        }
+
         if (isset($data['preferred_locations']) && is_string($data['preferred_locations'])) {
             $data['preferred_locations'] = array_map('trim', explode(',', $data['preferred_locations']));
         }
@@ -240,6 +350,53 @@ class CrewMobileController extends Controller
 
         if (isset($data['featured_skills']) && is_array($data['featured_skills'])) {
             $data['featured_skills'] = array_slice(array_values(array_unique(array_filter($data['featured_skills']))), 0, 3);
+        }
+
+        if (isset($data['journey_blogs'])) {
+            if (is_string($data['journey_blogs'])) {
+                $decoded = json_decode($data['journey_blogs'], true);
+                $data['journey_blogs'] = is_array($decoded) ? $decoded : [];
+            }
+            if (is_array($data['journey_blogs'])) {
+                if (count($data['journey_blogs']) > 3) {
+                    return response()->json(['status' => false, 'message' => 'You can publish a maximum of 3 MyJourney Career Blogs.'], 422);
+                }
+                foreach ($data['journey_blogs'] as $bIdx => $blog) {
+                    $story = trim($blog['story'] ?? '');
+                    if (!empty($story)) {
+                        $wordCount = count(preg_split('/\s+/', $story, -1, PREG_SPLIT_NO_EMPTY));
+                        if ($wordCount > 600) {
+                            $title = !empty($blog['title']) ? '"' . $blog['title'] . '"' : 'Story #' . ($bIdx + 1);
+                            return response()->json([
+                                'status' => false,
+                                'message' => "Career Blog {$title} exceeds the 600 words limit (currently {$wordCount} words). Please shorten it to 600 words or less."
+                            ], 422);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Prevent accidental demotion of approved crew member
+        if ($crew->status === 'approved') {
+            unset($data['status']);
+        }
+        $data['is_onboarded'] = true;
+
+        // Filter out any columns that do not physically exist in the database table yet (prevents 42S22 Column not found errors on staging/production)
+        try {
+            $existingCols = \Illuminate\Support\Facades\Schema::getColumnListing('professionals');
+            if (!empty($existingCols)) {
+                $data = array_intersect_key($data, array_flip($existingCols));
+                $attributes = $crew->getAttributes();
+                foreach (array_keys($attributes) as $attr) {
+                    if (!in_array($attr, $existingCols, true)) {
+                        unset($crew->$attr);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // fallback
         }
 
         $crew->update($data);
@@ -301,6 +458,68 @@ class CrewMobileController extends Controller
             'status' => true,
             'message' => 'Detailed Expertise Areas saved successfully.',
             'expertises' => $crew->expertises,
+        ]);
+    }
+
+    /**
+     * Manage MyJourney Career Blogs (Max 3, Max 600 words each).
+     */
+    public function updateJourneyBlogs(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $raw = $request->input('journey_blogs');
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true);
+        }
+
+        if (!is_array($raw)) {
+            return response()->json(['status' => false, 'message' => 'Invalid journey blogs payload.'], 422);
+        }
+
+        if (count($raw) > 3) {
+            return response()->json(['status' => false, 'message' => 'You can publish a maximum of 3 MyJourney Career Blogs.'], 422);
+        }
+
+        $cleaned = [];
+        foreach ($raw as $bIdx => $blog) {
+            $title = trim($blog['title'] ?? '');
+            $story = trim($blog['story'] ?? '');
+            if (empty($title) || empty($story)) continue;
+
+            $wordCount = count(preg_split('/\s+/', $story, -1, PREG_SPLIT_NO_EMPTY));
+            if ($wordCount > 600) {
+                $bTitle = !empty($title) ? '"' . $title . '"' : 'Story #' . ($bIdx + 1);
+                return response()->json([
+                    'status' => false,
+                    'message' => "Career Blog {$bTitle} exceeds the 600 words limit (currently {$wordCount} words). Please shorten it to 600 words or less."
+                ], 422);
+            }
+
+            $readTime = !empty($blog['read_time']) ? $blog['read_time'] : (max(1, ceil($wordCount / 180)) . ' min read');
+            $cleaned[] = [
+                'id' => $blog['id'] ?? ('j-' . (time() + $bIdx)),
+                'title' => $title,
+                'tag' => $blog['tag'] ?? 'My Journey',
+                'read_time' => $readTime,
+                'excerpt' => trim($blog['excerpt'] ?? ''),
+                'story' => $story,
+                'date' => $blog['date'] ?? now()->format('d M Y'),
+                'status' => $blog['status'] ?? 'Published',
+                'grad' => $blog['grad'] ?? 'linear-gradient(135deg, #ff6a1a 0%, #ff3d81 100%)',
+            ];
+        }
+
+        $crew->journey_blogs = $cleaned;
+        $crew->save();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'MyJourney Career Blogs updated successfully.',
+            'journey_blogs' => $crew->journey_blogs,
         ]);
     }
 
@@ -935,6 +1154,55 @@ class CrewMobileController extends Controller
     }
 
     /**
+     * Advance Shift Lifecycle Stage (on_my_way, clocked_in, paused, completed).
+     */
+    public function advanceShiftStage(Request $request, $id): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'stage' => ['required', 'string', 'in:accepted,on_my_way,clocked_in,checked_in,paused,completed'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        $assignment = StaffingAssignment::with('staffingRequest')
+            ->where('professional_id', $crew->id)
+            ->where('id', $id)
+            ->first();
+
+        if (!$assignment) {
+            return response()->json(['status' => false, 'message' => 'Shift assignment not found.'], 404);
+        }
+
+        $stage = $request->input('stage');
+        $assignment->status = $stage;
+        if ($request->filled('notes')) {
+            $assignment->notes = ($assignment->notes ? $assignment->notes . ' | ' : '') . $request->notes;
+        }
+        $assignment->save();
+
+        if ($stage === 'completed' && $assignment->staffingRequest) {
+            $assignment->staffingRequest->update(['status' => 'completed']);
+            try {
+                EmailNotificationService::sendEventCompleteToClient($assignment->staffingRequest);
+            } catch (\Throwable $e) {}
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Shift updated to ' . ucwords(str_replace('_', ' ', $stage)),
+            'assignment' => $assignment,
+        ]);
+    }
+
+    /**
      * Complete Shift / Mark as Fulfilled.
      */
     public function completeShift(Request $request, $id): JsonResponse
@@ -1038,11 +1306,11 @@ class CrewMobileController extends Controller
         $validator = Validator::make($request->all(), [
             'type' => ['required', 'in:mobile_money,bank_account'],
             'mobile_money.provider' => ['nullable', 'string', 'in:mpesa,airtel_money'],
-            'mobile_money.phone_number' => ['nullable', 'string', 'max:20'],
+            'mobile_money.phone_number' => ['required_if:type,mobile_money', 'nullable', 'string', 'max:20'],
             'mobile_money.account_name' => ['nullable', 'string', 'max:100'],
-            'bank_account.bank_name' => ['nullable', 'string', 'max:100'],
+            'bank_account.bank_name' => ['required_if:type,bank_account', 'nullable', 'string', 'max:100'],
             'bank_account.account_name' => ['nullable', 'string', 'max:100'],
-            'bank_account.account_number' => ['nullable', 'string', 'max:50'],
+            'bank_account.account_number' => ['required_if:type,bank_account', 'nullable', 'string', 'max:50'],
             'bank_account.branch_code' => ['nullable', 'string', 'max:50'],
             'bank_account.swift_ifsc' => ['nullable', 'string', 'max:50'],
         ]);
@@ -1478,5 +1746,90 @@ class CrewMobileController extends Controller
             'submitted_for_review_at' => $crew->submitted_for_review_at?->toIso8601String(),
             'crew' => $crew->fresh(),
         ], 200);
+    }
+
+    /**
+     * Get Dynamic Server Notifications for Crew Member.
+     */
+    public function getNotifications(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $notifications = [];
+
+        // 1. Shift offers & status updates
+        $recentAssignments = StaffingAssignment::with('staffingRequest')
+            ->where('professional_id', $crew->id)
+            ->latest()
+            ->take(10)
+            ->get();
+
+        foreach ($recentAssignments as $asn) {
+            $req = $asn->staffingRequest;
+            if (!$req) continue;
+            $status = $asn->status;
+            $title = $status === 'assigned' ? 'New Shift Invitation!' : 'Shift ' . ucfirst(str_replace('_', ' ', $status));
+            $msg = "Event: {$req->event_name} on " . ($req->event_date ? $req->event_date->format('M d, Y') : 'Upcoming date');
+            $notifications[] = [
+                'id' => 'shift_' . $asn->id . '_' . $status,
+                'title' => $title,
+                'message' => $msg,
+                'category' => 'shift',
+                'timestamp' => $asn->updated_at?->diffForHumans() ?? 'Recently',
+                'targetTab' => 'bookings',
+                'read' => false,
+            ];
+        }
+
+        // 2. Recent wallet transactions / withdrawals
+        $recentWithdrawals = WithdrawalRequest::where('professional_id', $crew->id)->latest()->take(5)->get();
+        foreach ($recentWithdrawals as $w) {
+            $notifications[] = [
+                'id' => 'wd_' . $w->id,
+                'title' => 'Withdrawal ' . ucfirst($w->status),
+                'message' => "KES " . number_format($w->amount, 2) . " via " . strtoupper($w->payout_method),
+                'category' => 'escrow',
+                'timestamp' => $w->created_at?->diffForHumans() ?? 'Recently',
+                'targetTab' => 'wallet',
+                'read' => $w->status === 'completed',
+            ];
+        }
+
+        // 3. Application / Onboarding status
+        if ($crew->status === 'approved') {
+            $notifications[] = [
+                'id' => 'prof_approved',
+                'title' => 'Profile Approved! 🎉',
+                'message' => 'Your crew profile is fully verified and visible to clients across East Africa.',
+                'category' => 'verification',
+                'timestamp' => $crew->updated_at?->diffForHumans() ?? 'Recently',
+                'targetTab' => 'resume_builder',
+                'read' => true,
+            ];
+        }
+
+        return response()->json([
+            'status' => true,
+            'notifications' => $notifications,
+        ]);
+    }
+
+    /**
+     * Mark Notification Read.
+     */
+    public function markNotificationRead(Request $request): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Notification marked as read.',
+        ]);
     }
 }

@@ -17,6 +17,22 @@ class SocialAuthProfileTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'services.google.client_id' => 'google-test-client-id',
+            'services.google.client_secret' => 'google-test-client-secret',
+            'services.linkedin.client_id' => 'linkedin-test-client-id',
+            'services.linkedin.client_secret' => 'linkedin-test-client-secret',
+            'services.linkedin-openid.client_id' => 'linkedin-test-client-id',
+            'services.linkedin-openid.client_secret' => 'linkedin-test-client-secret',
+            'services.facebook.client_id' => 'facebook-test-client-id',
+            'services.facebook.client_secret' => 'facebook-test-client-secret',
+        ]);
+    }
+
     public function test_google_signup_saves_client_identity_and_displays_it_on_the_dashboard(): void
     {
         Mail::fake();
@@ -163,6 +179,8 @@ class SocialAuthProfileTest extends TestCase
         $socialUser->shouldReceive('getAvatar')->andReturn($avatar);
 
         $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('redirectUrl')->andReturnSelf();
+        $provider->shouldReceive('fields')->andReturnSelf();
         $provider->shouldReceive('user')->once()->andReturn($socialUser);
 
         Socialite::shouldReceive('driver')

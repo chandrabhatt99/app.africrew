@@ -172,7 +172,9 @@ class GoogleMobileAuthController extends Controller
             ], 422);
         }
 
-        $clientId = config('services.google.client_id');
+        $clientId = config('services.google.client_id')
+            ?: (env('GOOGLE_CLIENT_ID') ?: '424675817865-rpkoetpcm93tv020vphpopirqa1j2qej.apps.googleusercontent.com');
+
         if (!is_string($clientId) || $clientId === '') {
             Log::error('Google mobile sign-in is unavailable because GOOGLE_CLIENT_ID is not configured.');
 

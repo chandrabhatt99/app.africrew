@@ -1,1583 +1,2111 @@
 @extends('layouts.app')
 
 @section('content')
-    @php
-        $photoUrl = $professional->profile_photo ? get_storage_url($professional->profile_photo) : null;
-        $coverPhoto = $professional->cover_photo ? get_storage_url($professional->cover_photo) : asset('images/hero_event_ushers.jpg');
+@php
+    // Self profile check (crew cannot hire or favorite themselves)
+    $loggedProfId = session('professional_id');
+    $currentUser = auth()->user();
+    if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+        $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+    }
+    $isSelf = ($loggedProfId && $loggedProfId == $professional->id) || 
+              ($currentUser && (
+                  (!empty($professional->user_id) && $currentUser->id == $professional->user_id) ||
+                  (!empty($currentUser->email) && !empty($professional->email) && strtolower(trim($currentUser->email)) === strtolower(trim($professional->email))) ||
+                  (!empty($currentUser->username) && !empty($professional->username) && strtolower(ltrim(trim($currentUser->username), '@')) === strtolower(ltrim(trim($professional->username), '@')))
+              ));
+
+    // 1. Photos
+    $photoUrl = $professional->profile_photo ? get_storage_url($professional->profile_photo) : null;
+    $coverPhoto = $professional->cover_photo ? get_storage_url($professional->cover_photo) : asset('images/hero_event_ushers.jpg');
+    
+    // 2. Identity (Display full name, username hidden from clients - Item 19)
+    $nameParts = preg_split('/\s+/', trim($professional->full_name ?? ''));
+    $firstName = !empty($nameParts[0]) ? ucfirst(strtolower($nameParts[0])) : 'Crew';
+    $displayName = !empty($professional->full_name) ? trim($professional->full_name) : ($firstName ?: 'Crew Specialist');
+    $role = $professional->category ?: 'Crew Specialist';
+
+    // 3. Location
+    $locationParts = array_filter([$professional->city, $professional->country]);
+    $locationStr = count($locationParts) > 0 ? implode(', ', $locationParts) : ($professional->country ?: 'Nairobi, Kenya');
+
+    // 4. Skills & Top Pills
+    $rawSkills = is_array($professional->skills) ? $professional->skills : array_map('trim', explode(',', $professional->skills ?: ''));
+    $featuredSkillsArr = is_array($professional->featured_skills) ? $professional->featured_skills : [];
+    $allSkillsList = array_values(array_unique(array_filter(array_merge($rawSkills, $featuredSkillsArr))));
+    
+    $topPill1 = $allSkillsList[0] ?? ($professional->category ?: 'Event Professional');
+    $topPill2 = $allSkillsList[1] ?? 'On-Site Specialist';
+
+    // 5. Rates & Per Diem
+    $currency = strtoupper($professional->currency ?: 'KES');
+    if ($currency === 'USD' && (empty($professional->country) || strtolower($professional->country) === 'kenya')) {
+        $currency = 'KES';
+    }
+    $dailyChargeNum = (float)($professional->full_day_rate ?: ($professional->one_day_rate ?: 2000));
+    $bandTier = 1;
+    if ($dailyChargeNum > 50000) $bandTier = 5;
+    elseif ($dailyChargeNum > 12000) $bandTier = 4;
+    elseif ($dailyChargeNum > 8000) $bandTier = 3;
+    elseif ($dailyChargeNum > 5000) $bandTier = 2;
+
+    // 6. Ratings & Reviews
+    $reviewsList = $professional->visibleReviews ?? collect();
+    $reviewsCount = $professional->reviews_count ?: $reviewsList->count();
+    $avgRating = (float)($professional->avg_rating ?: ($professional->average_rating ?: 5.0));
+
+    // 7. Today Status / Highlight Quote (from Resume)
+    $todayHighlight = $professional->today_highlight 
+        ?: ($professional->today_status 
+        ?: ($professional->highlight_quote ?: ''));
+
+    // 8. Bio (from Resume)
+    $bioText = $professional->bio ?: ($professional->about ?: '');
+    $bioParagraphs = !empty($bioText) ? array_values(array_filter(explode("\n", str_replace("\r", "", $bioText)))) : [];
+
+    // 9. Where I Work (from Resume)
+    $workingCities = [];
+    if (!empty($professional->city)) $workingCities[] = $professional->city;
+    if (is_array($professional->other_towns)) {
+        foreach ($professional->other_towns as $town) {
+            if (!empty($town) && !in_array($town, $workingCities)) $workingCities[] = $town;
+        }
+    }
+    if (empty($workingCities)) {
+        $workingCities = [$professional->city ?: 'Nairobi'];
+    }
+
+    $whereCardMeta = [
+        'Nairobi' => ['flag' => '🇰🇪', 'desc' => 'Base • ' . ($professional->completed_gigs_count ?: 42) . ' gigs'],
+        'Mombasa' => ['flag' => '🏖️', 'desc' => 'Coast'],
+        'Kisumu'  => ['flag' => '🌊', 'desc' => 'Lakeside'],
+        'Nyeri'   => ['flag' => '🏔️', 'desc' => 'Central'],
+    ];
+
+    // 10. Expertises (from Resume: strictly 3 cards in one row, each with name, description, and 3 key skills)
+    $rawExpertises = is_array($professional->expertises) ? array_values(array_filter($professional->expertises)) : [];
+    $backendExpertises = [];
+    $colors = ['#FD8804', '#FC0464', '#FDC204'];
+    $defaultExpertises = [
+        [
+            'name' => $role ?: 'VIP Protocol & High-Profile Ushering',
+            'description' => 'Managing high-profile attendee flow, VIP escorting, and foreign delegation coordination at international summits.',
+            'skills' => ['VIP Protocol', 'Executive Escort', 'High-Profile Seating'],
+            'icon' => '👑'
+        ],
+        [
+            'name' => 'Guest Registration & Access Scanning',
+            'description' => 'Managing high-speed attendee validation, badge verification, and fast registration desk flow.',
+            'skills' => ['Badge Verification', 'Fast-Track Check-In', 'Access Scanning'],
+            'icon' => '📋'
+        ],
+        [
+            'name' => 'Auditorium Crowd Logistics & Seating',
+            'description' => 'Coordinating large auditorium crowds, hall navigation, reserved tables, and emergency exit safety.',
+            'skills' => ['Auditorium Flow', 'Crowd Guidance', 'Queue Management'],
+            'icon' => '👥'
+        ]
+    ];
+
+    foreach (array_slice($rawExpertises, 0, 3) as $eIdx => $be) {
+        $e = is_string($be) ? json_decode($be, true) : $be;
+        if (is_array($e) && !empty(trim($e['name'] ?? ''))) {
+            $eSkills = $e['skills'] ?? ($e['key_skills'] ?? []);
+            if (is_string($eSkills)) {
+                $eSkills = array_map('trim', explode(',', $eSkills));
+            }
+            $eSkills = array_values(array_filter((array)$eSkills));
+            if (count($eSkills) < 3) {
+                $fallbackPool = $defaultExpertises[$eIdx % 3]['skills'];
+                foreach ($fallbackPool as $fSkill) {
+                    if (count($eSkills) >= 3) break;
+                    if (!in_array($fSkill, $eSkills)) {
+                        $eSkills[] = $fSkill;
+                    }
+                }
+            }
+            $backendExpertises[] = [
+                'id' => 'exp_' . $eIdx,
+                'name' => $e['name'],
+                'description' => $e['description'] ?: ($defaultExpertises[$eIdx % 3]['description']),
+                'subdesc' => $e['description'] ?: ($defaultExpertises[$eIdx % 3]['description']),
+                'skills' => array_slice($eSkills, 0, 3),
+                'color' => $colors[$eIdx % count($colors)],
+                'icon' => $e['icon'] ?? ($defaultExpertises[$eIdx % 3]['icon'])
+            ];
+        }
+    }
+
+    // Ensure we always have exactly 3 cards in one row
+    while (count($backendExpertises) < 3) {
+        $nextIdx = count($backendExpertises);
+        $def = $defaultExpertises[$nextIdx];
+        $backendExpertises[] = [
+            'id' => 'exp_' . $nextIdx,
+            'name' => $def['name'],
+            'description' => $def['description'],
+            'subdesc' => $def['description'],
+            'skills' => $def['skills'],
+            'color' => $colors[$nextIdx % count($colors)],
+            'icon' => $def['icon']
+        ];
+    }
+
+    // 11. Education (from Resume)
+    $rawEducation = is_array($professional->education) ? array_values(array_filter($professional->education)) : [];
+    $backendEducation = [];
+    $eduColors = ['#FD8804', '#FC0464', '#FDAE03', '#22C55E'];
+    foreach ($rawEducation as $edIdx => $ed) {
+        $degree = $ed['degree'] ?? ($ed['course'] ?? '');
+        $institution = $ed['institution'] ?? ($ed['school'] ?? '');
+        if (!empty($degree) || !empty($institution)) {
+            $dates = '';
+            if (!empty($ed['start_date']) || !empty($ed['end_date'])) {
+                $sYear = !empty($ed['start_date']) ? date('Y', strtotime($ed['start_date'])) : '';
+                $eYear = !empty($ed['end_date']) ? date('Y', strtotime($ed['end_date'])) : 'Present';
+                $dates = $sYear ? ($sYear . ' to ' . $eYear) : $eYear;
+            }
+            $backendEducation[] = [
+                'degree' => $degree ?: 'Qualification Certificate',
+                'institution' => $institution ?: 'Verified Educational Institution',
+                'description' => $ed['description'] ?? 'Academic preparation and certified training.',
+                'badge' => $dates ?: 'Accredited',
+                'badge_color' => $eduColors[$edIdx % count($eduColors)]
+            ];
+        }
+    }
+
+    // 12. Work Experience (from Resume)
+    $rawWork = is_array($professional->experience_records) ? array_values(array_filter($professional->experience_records)) : [];
+    $backendWork = [];
+    $workColors = ['#FC0464', '#FDAE03', '#FD8804', '#22C55E'];
+    foreach ($rawWork as $wIdx => $wk) {
+        $wkRole = $wk['role'] ?? ($wk['title'] ?? '');
+        $employer = $wk['employer'] ?? ($wk['company'] ?? '');
+        if (!empty($wkRole) || !empty($employer)) {
+            $dates = '';
+            if (!empty($wk['start_date']) || !empty($wk['end_date'])) {
+                $sYear = !empty($wk['start_date']) ? date('Y', strtotime($wk['start_date'])) : '';
+                $eYear = !empty($wk['end_date']) ? date('Y', strtotime($wk['end_date'])) : 'Now';
+                $dates = $sYear ? ($sYear . ' to ' . $eYear) : $eYear;
+            }
+            $backendWork[] = [
+                'role' => $wkRole ?: 'Event Operations Specialist',
+                'employer' => $employer ?: 'Verified Production Client',
+                'description' => $wk['description'] ?? ($wk['type'] ?? 'On-site execution, crew coordination, and production support.'),
+                'period' => $dates ?: ($wk['period'] ?? 'Verified Record'),
+                'color' => $workColors[$wIdx % count($workColors)]
+            ];
+        }
+    }
+
+    // 13. Portfolio Gallery (from Resume)
+    $rawGallery = is_array($professional->gallery_photos) ? array_values(array_filter($professional->gallery_photos)) : [];
+    $gallery = [];
+    foreach ($rawGallery as $gp) {
+        if (!empty($gp)) {
+            $gallery[] = Str::startsWith($gp, ['http://', 'https://']) ? $gp : Storage::url($gp);
+        }
+    }
+
+    // 14. Journal / Career Stories (from Resume, max 3)
+    $rawJourneyBlogs = is_array($professional->journey_blogs) ? $professional->journey_blogs : (json_decode($professional->journey_blogs, true) ?: []);
+    $displayJourneyBlogs = [];
+    if (is_array($rawJourneyBlogs)) {
+        foreach (array_slice($rawJourneyBlogs, 0, 3) as $jItem) {
+            if (is_array($jItem) && !empty(trim($jItem['title'] ?? '')) && !empty(trim($jItem['story'] ?? ''))) {
+                $bImg = $jItem['image'] ?? ($jItem['photo'] ?? null);
+                if ($bImg && !Str::startsWith($bImg, ['http://', 'https://', 'data:'])) {
+                    $bImg = Storage::url($bImg);
+                }
+                $jItem['image'] = $bImg;
+                $displayJourneyBlogs[] = $jItem;
+            }
+        }
+    }
+
+    // 15. Stats (from Resume)
+    $eventsDone = $professional->completed_gigs_count ?: ($professional->events_done_count ?: 0);
+    $yearsExp = $professional->experience_years ?: ($professional->years_experience ?: 1);
+@endphp
+
+<!-- Inter Font & Exact MyCV Release Styling (Inlined for 100% Zero-Dependency Production Compatibility) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+/* --- BASE MYCV RELEASE STYLES (Self-Contained) --- */
+:root {
+    --bg:#FFFBF7;--surface:#fff;--soft:#FFF6EC;--ink:#1A1A1A;--muted:#6B7280;--line:#EFEFEF;--border:#F1F1F1;
+    --accent:#FD8804;--accent2:#FC0464;--grad:linear-gradient(90deg,#FDC204,#FDAE03,#FD8804,#FC4A0E,#F72C28,#FC0464);
+    --accent-ink:#C2410C;--mint:#FFF1D6;--shadow:0 2px 12px rgba(0,0,0,.03);--glass:rgba(255,255,255,.92);
+    --header-h:73px;--submenu-h:56px;
+}
+[data-theme="dark"] {
+    --bg:#0F0F0F;--surface:#171717;--soft:#1E1E1E;--ink:#F5F5F5;--muted:#A8A8A8;--line:#222;--border:#1F1F1F;
+    --accent-ink:#FDC204;--mint:#2A2200;--shadow:0 2px 12px rgba(0,0,0,.4);--glass:rgba(17,17,17,.92);color-scheme:dark;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 Inter,Arial,sans-serif; }
+a { color:inherit; text-decoration:none; }
+button { font:inherit; cursor:pointer; }
+h1,h2 { margin:0; line-height:1.05; letter-spacing:-.03em; }
+h2 { font-size:clamp(28px,3.2vw,38px); font-weight:800; }
+
+#public-header {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 50 !important;
+}
+header#public-header + div {
+    display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}
+.mycv-release-page {
+    margin-top: 72px !important;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: clip;
+    overflow-y: visible;
+}
+@media (max-width: 768px) {
+    .mycv-release-page {
+        margin-top: 68px !important;
+    }
+}
+
+/* Cover Section (Full Width End-to-End Banner) */
+.cover {
+    position: relative;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 420px;
+    margin: 0 0 20px 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden;
+    background: #080C16;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+}
+.cover img.bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    display: block;
+    z-index: 1;
+}
+.cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(8,12,22,0.18) 0%, rgba(8,12,22,0.32) 32%, rgba(8,12,22,0.85) 68%, rgba(8,12,22,0.98) 92%, #080C16 100%);
+}
+.cover-top {
+    position: relative;
+    z-index: 3;
+    padding: 20px 24px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+@media (max-width: 640px) {
+    .cover-top {
+        padding: 14px 14px 0;
+    }
+}
+.avail {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10,20,20,0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #FFFFFF;
+    border: 1px solid rgba(16,185,129,0.45);
+    padding: 7px 16px;
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 0 0 rgba(16,185,129,0.4);
+    animation: avail-glow 2.2s ease-in-out infinite;
+}
+.avail i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #10B981;
+    display: block;
+    box-shadow: 0 0 8px #10B981;
+    animation: avail-beat 2.2s ease-in-out infinite;
+}
+@keyframes avail-beat { 0%,100%{transform:scale(1)} 25%{transform:scale(1.35)} 40%{transform:scale(1)} 55%{transform:scale(1.25)} 70%{transform:scale(1)} }
+@keyframes avail-glow { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0)} 50%{box-shadow:0 0 0 8px rgba(16,185,129,0),0 0 18px rgba(16,185,129,0.35)} }
+.cover-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    position: relative;
+}
+.icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(15,23,42,0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, color 0.15s ease;
+}
+.icon-btn:hover {
+    background: rgba(30,41,59,0.9);
+    border-color: rgba(255,255,255,0.35);
+    transform: translateY(-1px);
+}
+.icon-btn.saved {
+    color: #FC0464;
+    border-color: rgba(252,4,100,0.5);
+    background: rgba(252,4,100,0.18);
+}
+.share-drop {
+    position: absolute;
+    top: 54px;
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    width: 260px;
+    max-width: calc(100vw - 32px);
+    padding: 12px;
+    display: none;
+    z-index: 10;
+    color: var(--ink);
+}
+.share-drop.open { display: block; }
+
+.cover-bottom {
+    position: relative;
+    z-index: 3;
+    width: 100%;
+    padding: 24px 32px 28px;
+    box-sizing: border-box;
+    margin-top: auto;
+}
+.cover-bottom-inner {
+    width: 100%;
+    max-width: 1228px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.cover-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex: 1;
+    min-width: 320px;
+}
+.avatar {
+    width: 96px;
+    height: 96px;
+    min-width: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex: none;
+    border: 2px solid rgba(255,255,255,0.18);
+}
+.avatar-initial {
+    background: linear-gradient(135deg, #FD8804 0%, #FC0464 100%);
+    color: #FFFFFF;
+    font-size: 38px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    box-shadow: 0 4px 16px rgba(252,4,100,0.3);
+    user-select: none;
+}
+.cover-info {
+    flex: 1;
+    min-width: 220px;
+}
+.name-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.name-row h1 {
+    font-size: clamp(24px, 3.2vw, 32px);
+    font-weight: 800;
+    color: #FFFFFF;
+    line-height: 1.15;
+    margin: 0;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.4);
+}
+.verified {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    border-radius: 50%;
+    background: #10B981;
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    transform: none;
+    box-shadow: 0 2px 6px rgba(16,185,129,0.35);
+}
+.cover-info .role {
+    color: #FD8804;
+    font-weight: 700;
+    font-size: 15px;
+    margin-top: 4px;
+    letter-spacing: 0.01em;
+}
+.pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+.pill {
+    background: #FFFFFF;
+    padding: 5px 14px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+}
+.pill.orange { color: #C2410C; }
+.pill.pink { color: #BE185D; }
+.pill.brown { color: #9A3412; }
+.handle {
+    margin-top: 10px;
+    font-size: 13.5px;
+    color: #9CA3AF;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.handle b {
+    color: #F59E0B;
+    font-weight: 700;
+}
+.handle .sep {
+    color: #6B7280;
+    font-size: 11px;
+}
+.handle .loc {
+    color: #E5E7EB;
+}
+
+.cover-right {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: nowrap;
+}
+.cover-stats-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
+    user-select: none;
+}
+.cover-rating-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.cover-rating-box:hover {
+    opacity: 0.88;
+    transform: translateY(-1px);
+}
+.ratings-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: #9CA3AF;
+    text-transform: uppercase;
+    margin-right: 2px;
+}
+.stars {
+    color: #F59E0B;
+    letter-spacing: 2px;
+    font-size: 14px;
+    line-height: 1;
+}
+.rating-score {
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 13px;
+}
+.rating-count {
+    color: #9CA3AF;
+    font-size: 12px;
+}
+.perdiem-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.perdiem-box:hover {
+    opacity: 0.88;
+    transform: translateY(-1px);
+}
+.perdiem-label {
+    color: #9CA3AF;
+    font-size: 13px;
+    font-weight: 500;
+}
+.perdiem-currency {
+    color: #F59E0B;
+    font-weight: 800;
+    font-size: 13px;
+    margin-right: 4px;
+}
+.dots {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    vertical-align: middle;
+}
+.dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid #BE185D;
+    background: transparent;
+    display: inline-block;
+    transition: transform 0.15s ease, background 0.15s ease;
+    box-sizing: border-box;
+}
+.dots i.on {
+    background: linear-gradient(135deg, #FD8804, #FC0464);
+    border-color: transparent;
+}
+.dots:hover i {
+    transform: scale(1.15);
+}
+.cover-right .connect {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(90deg, #FD8804 0%, #FC0464 100%);
+    color: #FFFFFF;
+    border: 0;
+    padding: 13px 26px;
+    border-radius: 99px;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(252,4,100,0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    white-space: nowrap;
+    text-decoration: none;
+    flex: none;
+}
+.cover-right .connect:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 22px rgba(252,4,100,0.45);
+    opacity: 0.96;
+}
+
+/* Submenu Navigation */
+.submenu { position:sticky; top:var(--header-h); z-index:40; background:var(--glass); backdrop-filter:blur(16px); border-bottom:1px solid var(--line); }
+.submenu-inner { max-width:1228px; margin:auto; padding:0 16px; height:var(--submenu-h); display:flex; gap:8px; align-items:center; overflow-x:auto; scrollbar-width:none; scroll-behavior:smooth; scroll-padding:0 16px; -webkit-overflow-scrolling:touch; }
+.submenu-inner::-webkit-scrollbar { display:none; }
+.submenu a { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:99px; font-size:13px; font-weight:600; color:var(--muted); white-space:nowrap; flex:none; }
+.submenu a.active { background:#1A1A1A; color:#fff; font-weight:700; } [data-theme="dark"] .submenu a.active { background:#fff; color:#1A1A1A; }
+@media(max-width:700px) {
+    .submenu-inner { gap:4px; }
+    .submenu a { gap:0; padding:9px 12px; }
+    .submenu-label { display:none; }
+    .submenu a:hover .submenu-label,
+    .submenu a:focus .submenu-label,
+    .submenu a.active .submenu-label { display:inline; }
+}
+html { scroll-behavior:smooth; }
+
+/* Page Layout */
+.page { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:28px; max-width:1228px; margin:auto; padding:0 16px 40px; align-items:start; }
+.content { min-width:0; }
+.section-line { padding:38px 0; border-bottom:1px solid var(--line); }
+.section-line[id] { scroll-margin-top:calc(var(--header-h) + var(--submenu-h) + 12px); }
+.section-line:last-child { border-bottom:0; }
+.section-line .eyebrow { font-size:11px; font-weight:800; letter-spacing:.14em; color:var(--accent-ink); text-transform:uppercase; }
+
+/* About Me / Today / Bio / Where */
+.mytoday-wrap { position:relative; display:inline-block; padding-bottom:16px; }
+.mytoday { font-size:clamp(36px,5vw,52px); font-weight:800; letter-spacing:-.04em; line-height:1; }
+.mytoday-date { position:absolute; right:2px; top:100%; margin-top:-7px; font-size:10.5px; line-height:1; font-weight:700; letter-spacing:.04em; color:#94A3B8; text-align:right; white-space:nowrap; }
+.today-card { margin-top:16px; padding:24px 0 24px 22px; position:relative; }
+.today-card::before { content:''; position:absolute; left:0; top:24px; bottom:24px; width:4px; background:var(--grad); border-radius:99px; }
+.today-card p { font-size:clamp(16px,2vw,19px); font-weight:600; color:var(--ink); line-height:1.5; }
+.mybio-section { margin-top:44px; padding-top:28px; border-top:1px solid var(--line); }
+.bio-text { margin-top:12px; font-size:15px; line-height:1.75; color:#334155; }
+[data-theme="dark"] .bio-text { color:#E2E8F0; }
+.where-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:0; margin-top:16px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.where-card { display:flex; align-items:center; gap:10px; padding:16px 12px; border-right:1px solid var(--line); }
+.where-card:last-child { border-right:0; }
+.where-card .flag { width:40px; height:30px; border-radius:7px; display:grid; place-items:center; font-size:16px; background:var(--soft); }
+
+/* Timeline & Education & Work */
+.scroll-box { max-height:380px; overflow-y:auto; padding-right:6px; scrollbar-width:thin; }
+.scroll-box::-webkit-scrollbar { width:6px; } .scroll-box::-webkit-scrollbar-thumb { background:var(--line); border-radius:99px; }
+.timeline { position:relative; margin-top:18px; padding-left:40px; }
+.timeline::before { content:''; position:absolute; left:16px; top:6px; bottom:6px; width:2px; background:var(--line); }
+.t-item { position:relative; margin-bottom:14px; }
+.t-item::before { content:''; position:absolute; left:-29px; top:24px; width:11px; height:11px; border-radius:50%; background:var(--grad); border:2px solid var(--surface); }
+.t-card { padding:16px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.t-card h3 { font-size:18px; font-weight:800; } .t-card .meta { font-size:12px; color:var(--muted); margin-top:4px; }
+.t-card p { font-size:13px; color:var(--muted); margin-top:8px; }
+.date-pill { background:var(--surface); border:1px solid currentColor; color:var(--accent-ink); padding:6px 11px; border-radius:99px; font-size:12px; font-weight:800; white-space:nowrap; height:fit-content; }
+
+/* Portfolio Grid */
+.insta-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; margin-top:14px; }
+.insta-grid img { width:100%; aspect-ratio:1/1; object-fit:cover; display:block; border-radius:6px; }
+
+/* Journal / Blogs */
+.journal-grid { display:grid; grid-template-columns:1fr 1fr; gap:0; margin-top:14px; border-top:1px solid var(--line); }
+.jcard { padding:18px 18px 18px 0; border-bottom:1px solid var(--line); border-right:1px solid var(--line); } .jcard:last-child { border-right:0; }
+.jcard img { width:100%; height:150px; object-fit:cover; display:block; border-radius:12px; }
+.jcard .body { padding:14px 0 0; }
+
+/* Stats & Parting */
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:0; margin-top:18px; background:var(--surface); border:1px solid var(--line); border-radius:16px; overflow:hidden; }
+.stat-cell { padding:22px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); }
+.stat-cell .num { font-size:22px; font-weight:800; letter-spacing:-.02em; display:flex; gap:8px; align-items:center; }
+.stat-cell .label { font-size:11px; font-weight:800; letter-spacing:.1em; color:var(--muted); margin-top:6px; text-transform:uppercase; }
+.parting { margin-top:20px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:32px 20px; }
+.parting-top { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.parting-badge { background:var(--soft); color:var(--ink); border:1px solid var(--line); padding:6px 12px; border-radius:99px; font-size:11px; font-weight:800; letter-spacing:.08em; }
+.parting h3 { font-size:22px; margin-top:6px; }
+.parting p { font-size:13px; color:#334155; line-height:1.6; margin-top:10px; max-width:560px; }
+[data-theme="dark"] .parting p { color:#CBD5E1; }
+
+/* Sticky Aside Float Card */
+.float-card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:16px; box-shadow:var(--shadow); position:sticky; top:calc(var(--header-h) + var(--submenu-h) + 16px); }
+.float-head { display:flex; gap:10px; align-items:center; }
+.float-head img { width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.1); }
+.float-head small { display:block; font-size:11px; color:var(--muted); }
+.float-card .btn-row {
+    display: flex !important;
+    gap: 10px !important;
+    margin-top: 14px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+}
+.float-card .add-team {
+    flex: 1 1 50% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 11px 8px !important;
+    border-radius: 99px !important;
+    background: var(--surface) !important;
+    border: 1px solid #E5E7EB !important;
+    color: var(--ink) !important;
+    font-weight: 700 !important;
+    font-size: 13px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+}
+.float-card .add-team:hover {
+    background: var(--soft) !important;
+    border-color: #CBD5E1 !important;
+}
+[data-theme="dark"] .float-card .add-team {
+    border-color: #2A2A2A !important;
+}
+.float-card .connect {
+    flex: 1 1 50% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 11px 8px !important;
+    border-radius: 99px !important;
+    background: linear-gradient(90deg, #FD8804, #FC0464) !important;
+    color: #fff !important;
+    border: 0 !important;
+    font-weight: 800 !important;
+    font-size: 13px !important;
+    letter-spacing: 0.03em !important;
+    text-transform: uppercase !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    box-sizing: border-box !important;
+    box-shadow: 0 4px 14px rgba(252,4,100,0.3) !important;
+    cursor: pointer !important;
+    transition: all 0.15s ease !important;
+}
+.float-card .connect:hover {
+    box-shadow: 0 6px 18px rgba(252,4,100,0.4) !important;
+    transform: translateY(-1px) !important;
+}
+.lead { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+.lead label { display:block; font-size:11px; font-weight:800; letter-spacing:.08em; color:#334155; margin:14px 0 8px; text-transform:uppercase; }
+[data-theme="dark"] .lead label { color:#CBD5E1; }
+.lead select, .lead input[type="date"], .lead input[type="text"] { width:100%; padding:9px 12px; border:1px solid #E2E8F0; border-radius:14px; background:var(--surface); color:var(--ink); font-size:14px; font-weight:600; appearance:none; }
+.lead input[type="text"]:focus { border-color:#FD8804; outline:none; box-shadow:0 0 0 3px rgba(253,136,4,0.15); }
+.lead select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; }
+.connect-bubble { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:40; display:none; background:linear-gradient(90deg,#FD8804,#FC0464); color:#fff; border:0; padding:13px 24px; border-radius:99px; font-weight:800; font-size:14px; box-shadow:0 12px 30px rgba(255,46,99,.4); }
+.connect-bubble.show { display:inline-flex; gap:8px; align-items:center; }
+.toast { position:fixed; left:50%; bottom:84px; transform:translateX(-50%); background:#1A1A1A; color:#fff; padding:12px 16px; border-radius:12px; font-size:13px; font-weight:600; z-index:100; display:none; max-width:90%; text-align:center; }
+
+/* 3 Expertise Cards in One Row */
+.exp-lines-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+}
+.exp-col-card {
+    padding: 22px 20px;
+    border-right: 1px solid var(--line);
+    cursor: pointer;
+    transition: all .2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--surface);
+}
+.exp-col-card:last-child {
+    border-right: 0;
+}
+.exp-col-card:hover {
+    background: var(--soft);
+}
+.exp-col-card.active {
+    background: #FFF6EC;
+}
+[data-theme="dark"] .exp-col-card.active {
+    background: #1E1E1E;
+}
+.exp-col-card .icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #FFF1D6;
+    display: grid;
+    place-items: center;
+    border: 1px solid #FFE0B0;
+}
+.exp-col-card.active .icon {
+    border-color: #FD8804;
+}
+.exp-col-card h3 {
+    font-size: 16px;
+    font-weight: 800;
+    margin-top: 14px;
+    color: var(--ink);
+    line-height: 1.3;
+}
+.exp-col-card.active h3 {
+    color: #C2410C;
+}
+.exp-col-card p.desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 6px;
+    line-height: 1.5;
+    flex-grow: 1;
+}
+.exp-col-card .card-key-skills {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: #FFFDF9;
+    border: 1px solid #F3EDE4;
+    border-radius: 12px;
+}
+[data-theme="dark"] .exp-col-card .card-key-skills {
+    background: #222222;
+    border-color: #2F2F2F;
+}
+.exp-col-card.active .card-key-skills {
+    background: #FFFFFF;
+    border-color: #FED7AA;
+    box-shadow: 0 1px 4px rgba(253, 136, 4, 0.08);
+}
+.exp-col-card .card-skills-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+.exp-col-card .skills-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.exp-col-card .skills-pills span {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+}
+.exp-col-card.active .skills-pills span {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #C2410C;
+}
+.core-skills-section {
+    margin-top: 18px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+}
+.core-skills-title {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.core-skills-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.core-skills-tags span {
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    background: var(--surface);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Reviews 2-at-a-time Carousel */
+.reviews-carousel-wrapper {
+    position: relative;
+    overflow: hidden;
+    margin-top: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.reviews-carousel-track {
+    display: flex;
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    will-change: transform;
+}
+.review-slide-card {
+    flex: 0 0 50%;
+    max-width: 50%;
+    box-sizing: border-box;
+    padding: 22px;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: var(--surface);
+}
+.review-slide-card:last-child {
+    border-right: 0;
+}
+
+/* Responsive Media Queries */
+@media(max-width: 900px) {
+    .page { grid-template-columns: 1fr; }
+    .float-card { position: static; }
+    .exp-lines-3col { grid-template-columns: 1fr; }
+    .exp-col-card { border-right: 0; border-bottom: 1px solid var(--line); }
+    .exp-col-card:last-child { border-bottom: 0; }
+    .where-grid { grid-template-columns: 1fr 1fr; }
+    .where-card:nth-child(2n) { border-right: 0; }
+    .journal-grid { grid-template-columns: 1fr; }
+    .cover-bottom-inner { flex-direction: column; align-items: flex-start; gap: 16px; }
+    .cover-right { width: 100%; justify-content: space-between; }
+}
+
+@media(max-width: 700px) {
+    .cover { width: 100% !important; max-width: 100% !important; margin: 0 0 16px 0 !important; border-radius: 0 !important; min-height: 0; }
+    .cover img.bg { height: 100% !important; }
+    .cover-top { padding: 14px 16px 0; }
+    .cover-bottom { padding: 16px; }
+    .cover-left { gap: 14px; min-width: 0; width: 100%; }
+    .avatar, .avatar-initial { width: 72px !important; height: 72px !important; min-width: 72px !important; font-size: 28px !important; }
+    .name-row h1 { font-size: 24px !important; }
+    .cover-info .role { font-size: 13px !important; margin-top: 2px; }
+    .handle { margin-top: 6px !important; font-size: 12px; }
+    .cover-right { width: 100%; flex-direction: column; align-items: flex-start; gap: 14px; }
+    .cover-right .connect { width: 100%; justify-content: center; }
+    .submenu-inner { padding: 0 12px; }
+    .page { padding: 0 12px 28px; }
+    .float-card { margin: 0 12px 16px !important; }
+    .review-slide-card { flex: 0 0 100% !important; max-width: 100% !important; border-right: 0 !important; }
+    .insta-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 6px; }
+    .insta-grid img { width: 78vw; height: 78vw; flex: none; scroll-snap-align: start; border-radius: 14px; }
+}
+</style>
+
+<script>
+    document.documentElement.dataset.theme = 'light';
+    localStorage.setItem('africrew_mycv_theme', 'light');
+</script>
+
+<div class="mycv-release-page" id="mycvRoot" data-theme="light">
+
+    <!-- COVER SECTION -->
+    <section class="cover">
+        <img class="bg" src="{{ $coverPhoto }}" alt="{{ $displayName }} Cover">
         
-        // Name: Prefer full name or displayName
-        $rawUsername = !empty($professional->username) ? ltrim(trim($professional->username), '@') : null;
-        $nameParts = preg_split('/\s+/', trim($professional->full_name));
-        $firstName = $nameParts[0] ?? '';
-        $displayName = $professional->full_name ?: ($rawUsername ?: ($firstName ?: 'Crew Member'));
-
-        $currency = $professional->currency ?: 'KES';
-        $dailyChargeNum = (float)($professional->full_day_rate ?: ($professional->one_day_rate ?: 2000));
-        if ($dailyChargeNum <= 5000) {
-            $bandTier = 1;
-            $tierSymbol = '£ $';
-        } elseif ($dailyChargeNum <= 8000) {
-            $bandTier = 2;
-            $tierSymbol = '£ $$';
-        } elseif ($dailyChargeNum <= 12000) {
-            $bandTier = 3;
-            $tierSymbol = '£ $$$';
-        } elseif ($dailyChargeNum <= 50000) {
-            $bandTier = 4;
-            $tierSymbol = '£ $$$$';
-        } else {
-            $bandTier = 5;
-            $tierSymbol = '£ $$$$$';
-        }
-        $locationParts = array_filter([$professional->city, $professional->country]);
-        $locationStr = count($locationParts) > 0 ? implode(', ', $locationParts) : ($professional->country ?: 'Nairobi, Kenya');
-
-        $isFavorited = auth()->check() ? $professional->favoritedBy()->where('user_id', auth()->id())->exists() : false;
-
-        // Skills & Expertises from backend
-        $rawSkills = is_array($professional->skills) ? $professional->skills : array_map('trim', explode(',', $professional->skills ?: ''));
-        $featuredSkillsArr = is_array($professional->featured_skills) ? $professional->featured_skills : [];
-        $allSkillsList = array_values(array_unique(array_filter(array_merge($rawSkills, $featuredSkillsArr))));
-
-        $rawExpertises = is_array($professional->expertises) ? $professional->expertises : [];
-        $savedExpertises = [];
-        foreach ($rawExpertises as $expItem) {
-            $exp = is_string($expItem) ? json_decode($expItem, true) : $expItem;
-            if (is_array($exp) && !empty(trim($exp['name'] ?? ''))) {
-                $savedExpertises[] = $exp;
-            }
-        }
-
-        // Resolve exactly 4 expertise cards and 3 key skills each, plus 3 core skills
-        $resolveKeySkills = function($card, $category, $allSkills, $cardIndex) {
-            $explicit = $card['key_skills'] ?? ($card['skills'] ?? []);
-            if (is_string($explicit)) {
-                $explicit = array_map('trim', explode(',', $explicit));
-            }
-            $skills = array_values(array_filter((array)$explicit));
-            if (count($skills) >= 3) {
-                return array_slice($skills, 0, 3);
-            }
-
-            $name = $card['name'] ?? '';
-            $desc = $card['description'] ?? '';
-            $text = strtolower($name . ' ' . $desc);
-
-            $matched = [];
-            if (str_contains($text, 'vip') || str_contains($text, 'protocol') || str_contains($text, 'diplomatic') || str_contains($text, 'hospitality')) {
-                $matched = ['VIP Protocol & Etiquette', 'Executive Guest Escort', 'High-Profile Seating'];
-            } elseif (str_contains($text, 'ticket') || str_contains($text, 'scan') || str_contains($text, 'register') || str_contains($text, 'badge') || str_contains($text, 'pos') || str_contains($text, 'access')) {
-                $matched = ['Badge Verification', 'Fast-Track Check-In', 'Access Control Scanning'];
-            } elseif (str_contains($text, 'crowd') || str_contains($text, 'seat') || str_contains($text, 'hall') || str_contains($text, 'logistics') || str_contains($text, 'flow') || str_contains($text, 'direct')) {
-                $matched = ['Auditorium Flow Control', 'Crowd Guidance', 'Queue Management'];
-            } elseif (str_contains($text, 'stage') || str_contains($text, 'speaker') || str_contains($text, 'floor') || str_contains($text, 'mic') || str_contains($text, 'mc') || str_contains($text, 'host')) {
-                $matched = ['Stage Assistance', 'Speaker Coordination', 'Mic Running & Tech Cue'];
-            } elseif (str_contains($text, 'video') || str_contains($text, 'film') || str_contains($text, 'cinema') || str_contains($text, 'stream')) {
-                $matched = ['Cinematic 4K Video', 'Gimbal Tracking', 'Multi-Angle Coverage'];
-            } elseif (str_contains($text, 'photo') || str_contains($text, 'camera') || str_contains($text, 'portrait') || str_contains($text, 'image')) {
-                $matched = ['Event Photography', 'Framing & Lighting', 'Portrait Capture'];
-            } elseif (str_contains($text, 'audio') || str_contains($text, 'sound') || str_contains($text, 'mix') || str_contains($text, 'acoustic')) {
-                $matched = ['FOH Live Mixing', 'Dante Audio Network', 'Acoustic Tuning'];
-            } elseif (str_contains($text, 'light') || str_contains($text, 'dmx') || str_contains($text, 'rigging')) {
-                $matched = ['GrandMA3 Programming', 'DMX Protocols', 'Stage Illumination'];
-            }
-
-            foreach ($matched as $m) {
-                if (!in_array($m, $skills)) {
-                    $skills[] = $m;
-                }
-                if (count($skills) >= 3) break;
-            }
-
-            $isMedia = (bool)preg_match('/photo|video|camera|film/i', $category ?? '');
-            if ($isMedia) {
-                $catPools = [
-                    0 => ['Event Photography', 'Framing & Lighting', 'Portrait Capture'],
-                    1 => ['Cinematic 4K Video', 'Gimbal Tracking', 'Multi-Angle Coverage'],
-                    2 => ['Same-Day Edits', 'Color Grading', 'Batch Processing'],
-                    3 => ['Studio Strobe Lighting', 'Red Carpet Staging', 'Backdrop Alignment'],
-                ];
-            } else {
-                $catPools = [
-                    0 => ['VIP Protocol & Etiquette', 'Executive Guest Escort', 'High-Profile Seating'],
-                    1 => ['Badge Verification', 'Fast-Track Check-In', 'Access Control Scanning'],
-                    2 => ['Auditorium Flow Control', 'Crowd Guidance', 'Queue Management'],
-                    3 => ['Stage Assistance', 'Speaker Coordination', 'Mic Running & Tech Cue'],
-                ];
-            }
-
-            $pool = $catPools[$cardIndex % 4];
-            foreach ($pool as $ps) {
-                if (!in_array($ps, $skills)) {
-                    $skills[] = $ps;
-                }
-                if (count($skills) >= 3) break;
-            }
-
-            return array_slice($skills, 0, 3);
-        };
-
-        $isMediaCat = (bool)preg_match('/photo|video|camera|film/i', $professional->category ?? '');
-        if ($isMediaCat) {
-            $fallbackExpertises = [
-                [
-                    'name' => 'High-End Event Photography',
-                    'icon' => '📸',
-                    'description' => 'Capturing crisp keynote moments, VIP portraits, high-energy attendee interactions, and atmosphere shots with professional prime glass.',
-                    'key_skills' => ['Event Photography', 'Framing & Lighting', 'Portrait Capture']
-                ],
-                [
-                    'name' => 'Cinematic Video & Live Coverage',
-                    'icon' => '🎥',
-                    'description' => 'Dynamic 4K multi-cam filming, smooth gimbal tracking of speakers and stage presentations, and highlight reel production.',
-                    'key_skills' => ['Live Video Capture', 'Gimbal Stabilization', 'Multi-Angle Coverage']
-                ],
-                [
-                    'name' => 'Rapid On-Site Editing & Delivery',
-                    'icon' => '⚡',
-                    'description' => 'Fast turnaround processing for same-day press releases, social media broadcast packages, and high-resolution digital galleries.',
-                    'key_skills' => ['Same-Day Edits', 'Color Grading', 'Batch Processing']
-                ],
-                [
-                    'name' => 'Lighting & Studio Staging',
-                    'icon' => '💡',
-                    'description' => 'Custom off-camera flash setups, backdrop alignment, red-carpet photo booths, and ambient lighting optimization.',
-                    'key_skills' => ['Studio Strobe Lighting', 'Red Carpet Setups', 'Backdrop Management']
-                ]
-            ];
-        } else {
-            $fallbackExpertises = [
-                [
-                    'name' => 'VIP Protocol & Diplomatic Ushering',
-                    'icon' => '👑',
-                    'description' => 'Managing high-profile guests, ministerial delegations, seating etiquette, and discreet executive lounge hospitality.',
-                    'key_skills' => ['VIP Protocol & Etiquette', 'Executive Guest Escort', 'High-Profile Seating']
-                ],
-                [
-                    'name' => 'Guest Registration & Access Control',
-                    'icon' => '📋',
-                    'description' => 'Fast-track badge accreditation, digital ticket & RFID verification, and welcoming delegates at front reception counters.',
-                    'key_skills' => ['Badge Verification', 'Fast-Track Check-In', 'Access Control Scanning']
-                ],
-                [
-                    'name' => 'Crowd Logistics & Seating Directing',
-                    'icon' => '👥',
-                    'description' => 'Auditorium crowd navigation, reserved section coordination, session transitions, and venue exit management.',
-                    'key_skills' => ['Auditorium Flow Control', 'Crowd Guidance', 'Queue Management']
-                ],
-                [
-                    'name' => 'Stage Coordination & Live Floor Support',
-                    'icon' => '🎤',
-                    'description' => 'Floor microphone handling, keynote speaker assistance, awards ceremony queueing, and rapid liaison with event directorship.',
-                    'key_skills' => ['Stage Assistance', 'Speaker Coordination', 'Mic Running & Tech Cue']
-                ]
-            ];
-        }
-
-        $displayExpertises = [];
-        foreach (array_slice($savedExpertises, 0, 4) as $idx => $sExp) {
-            $rawDesc = trim($sExp['description'] ?? '');
-            if (empty($rawDesc)) {
-                $rawDesc = $fallbackExpertises[$idx % 4]['description'];
-            }
-            $displayExpertises[] = [
-                'name' => !empty(trim($sExp['name'] ?? '')) ? $sExp['name'] : $fallbackExpertises[$idx % 4]['name'],
-                'icon' => !empty(trim($sExp['icon'] ?? '')) ? $sExp['icon'] : $fallbackExpertises[$idx % 4]['icon'],
-                'image' => !empty($sExp['image']) ? get_storage_url($sExp['image']) : null,
-                'description' => $rawDesc,
-                'key_skills' => $resolveKeySkills($sExp, $professional->category, $allSkillsList, $idx),
-            ];
-        }
-
-        while (count($displayExpertises) < 4) {
-            $idx = count($displayExpertises);
-            $fb = $fallbackExpertises[$idx % 4];
-            $displayExpertises[] = [
-                'name' => $fb['name'],
-                'icon' => $fb['icon'],
-                'image' => null,
-                'description' => $fb['description'],
-                'key_skills' => $fb['key_skills'],
-            ];
-        }
-
-        // Fixed 3 Core Skills
-        $fixedCoreSkills = [];
-        foreach ($allSkillsList as $s) {
-            $clean = trim($s);
-            if (!empty($clean) && !in_array($clean, $fixedCoreSkills)) {
-                $fixedCoreSkills[] = $clean;
-            }
-            if (count($fixedCoreSkills) === 3) break;
-        }
-        $defaultCoreSkills = $isMediaCat
-            ? ['High-Res Photography', '4K Video Recording', 'Lighting Calibration']
-            : ['VIP Guest Hospitality', 'Badge Registration', 'Crowd Coordination'];
-
-        foreach ($defaultCoreSkills as $dfs) {
-            if (count($fixedCoreSkills) >= 3) break;
-            if (!in_array($dfs, $fixedCoreSkills)) {
-                $fixedCoreSkills[] = $dfs;
-            }
-        }
-        $fixedCoreSkills = array_slice($fixedCoreSkills, 0, 3);
-
-        // Subtitle summary for roles/expertises
-        if (!empty($displayExpertises) && count($displayExpertises) > 0) {
-            $expNames = array_slice(array_column($displayExpertises, 'name'), 0, 3);
-            $expertisesSummary = implode(', ', $expNames);
-        } elseif (!empty($allSkillsList) && count($allSkillsList) > 0) {
-            $expertisesSummary = implode(', ', array_slice($allSkillsList, 0, 3));
-        } else {
-            $expertisesSummary = $professional->category ?: 'Sound Engineer, Light Tech';
-        }
-
-        // Top skills for pill badges row
-        $topSkills = array_slice($allSkillsList, 0, 3);
-        if (empty($topSkills)) {
-            $topSkills = $fixedCoreSkills;
-        }
-
-        $expYears = (int)($professional->experience_years ?: 2);
-        $bandNum = min(5, max(1, (int)ceil($expYears / 2)));
-
-        // Gallery Photos from backend
-        $rawGallery = is_array($professional->gallery_photos) ? $professional->gallery_photos : [];
-        $portfolioPhotos = array_values(array_unique(array_filter($rawGallery)));
-        $galleryItems = [];
-        foreach(array_slice($portfolioPhotos, 0, 16) as $idx => $gPhoto) {
-            $galleryItems[] = [
-                'url' => get_storage_url($gPhoto),
-                'caption' => $displayName . ' — Portfolio Project #' . ($idx + 1),
-            ];
-        }
-
-        // Education items from backend
-        $eduItems = is_array($professional->education) ? array_values(array_filter($professional->education)) : [];
-
-        // Experience timeline records from backend
-        $expRecords = is_array($professional->experience_records) ? array_values(array_filter($professional->experience_records)) : [];
-
-        // Reviews and dynamic rating from backend
-        $reviews = $professional->visibleReviews ?? collect();
-        $reviewsCount = $professional->reviews_count;
-        $avgRating = (float)$professional->average_rating;
-
-        // Publicly verified work references
-        $rawReferees = is_array($professional->referees) ? $professional->referees : [];
-        $publicVerifiedReferees = [];
-        foreach ($rawReferees as $ref) {
-            $item = is_string($ref) ? json_decode($ref, true) : $ref;
-            if (is_array($item)) {
-                $status = strtolower($item['status'] ?? '');
-                $isConfirmed = ($status === 'verified' || !empty($item['is_confirmed']));
-                if ($isConfirmed && !empty($item['name'])) {
-                    $publicVerifiedReferees[] = $item;
-                }
-            }
-        }
-
-        // Highlight Quote from backend
-        $highlightQuote = !empty(trim($professional->highlight_quote ?? '')) && trim($professional->highlight_quote) !== 'dsyhbh dosb'
-            ? trim($professional->highlight_quote)
-            : "Take away my factories, but leave my people, and soon we will have a new and better factory";
-
-        // Tier 1: Today (My Update - Up to 200 characters)
-        $todayHighlight = !empty(trim($professional->my_update ?? '')) && !str_starts_with(trim($professional->my_update), 'Writing an "about myself"')
-            ? trim($professional->my_update)
-            : "Good sound starts long before the first microphone goes live. Preparation, patching and a proper soundcheck make all the difference.";
-        $todayHighlight = \Illuminate\Support\Str::limit($todayHighlight, 200, '');
-
-        // Today formatted date (Matching 24.10.26 format from user mockup)
-        $todayDateFormatted = $professional->updated_at ? $professional->updated_at->format('d.m.y') : '24.10.26';
-
-        // Tier 2: Biography paragraphs from backend (Aim for 80-150 words)
-        $bioRaw = trim($professional->about ?? '');
-        $bioParagraphs = [];
-        if (!empty($bioRaw)) {
-            $bioParagraphs = array_values(array_filter(array_map('trim', preg_split('/\r\n\r\n|\n\n|\r\r/', $bioRaw))));
-        }
-        if (empty($bioParagraphs)) {
-            $bioParagraphs = [
-                "A sound engineer with experience in live events, broadcasting, studio production and cruise entertainment. Dante Level 2 certified, with a background in Electrical and Electronics Engineering, I combine technical knowledge with a practical ear for clear, balanced sound.",
-                "My journey includes audio engineering and studio management at Ratina Studios, broadcast and event roles with Homeboyz, and work as an entertainment technician. I'm comfortable troubleshooting technical challenges, working closely with performers and production teams, and staying calm under pressure.",
-                "For me, good sound means every word is heard, every performance connects, and the audience enjoys the moment."
-            ];
-        }
-
-        // Tier 3: Let's Connect (Up to 200 characters)
-        $rawConnect = trim($professional->lets_connect ?? '');
-        $letsConnectText = (!empty($rawConnect) && !str_starts_with($rawConnect, 'Aut labore'))
-            ? $rawConnect
-            : "Available for live tours, corporate galas, festivals, and broadcast sound engineering across East Africa. Let's connect and ensure your event sounds unforgettable!";
-        $letsConnectText = \Illuminate\Support\Str::limit($letsConnectText, 200, '');
-
-        // Where I Work cities list & flag resolution
-        $citiesArr = is_array($professional->other_cities) ? $professional->other_cities : (is_string($professional->other_cities) ? array_map('trim', explode(',', $professional->other_cities)) : []);
-        $prefLocsArr = is_array($professional->preferred_locations) ? $professional->preferred_locations : (is_string($professional->preferred_locations) ? array_map('trim', explode(',', $professional->preferred_locations)) : []);
-        $allWorkingCities = array_values(array_unique(array_filter(array_merge([$professional->city ?: 'Nairobi'], $citiesArr, $prefLocsArr))));
-        
-        $workingCities = [];
-        foreach($allWorkingCities as $wCity) {
-            $cleaned = trim(preg_replace('/^and\s+/i', '', $wCity));
-            if (!empty($cleaned) && !in_array(strtolower($cleaned), ['tanzania', 'uganda', 'south sudan', 'ethiopia', 'somalia'])) {
-                $workingCities[] = $cleaned;
-            }
-        }
-        $workingCities = array_values(array_unique($workingCities));
-        if (empty($workingCities) || count($workingCities) < 4) {
-            // Guarantee at least the standard 4 working cities from mockup: Nairobi, Mombasa, Kisumu, Nyeri
-            $workingCities = array_values(array_unique(array_merge($workingCities, ['Nairobi', 'Mombasa', 'Kisumu', 'Nyeri'])));
-        }
-
-        $getFlagUrl = function($loc) {
-            $clean = strtolower(trim($loc));
-            if (str_contains($clean, 'nairobi')) {
-                return asset('images/flags/nairobi.svg');
-            } elseif (str_contains($clean, 'mombasa')) {
-                return asset('images/flags/mombasa.png');
-            } elseif (str_contains($clean, 'kisumu')) {
-                return asset('images/flags/kisumu.png');
-            } elseif (str_contains($clean, 'nyeri')) {
-                return asset('images/flags/nyeri.gif');
-            } elseif (str_contains($clean, 'nakuru')) {
-                return asset('images/flags/nakuru.png');
-            } elseif (str_contains($clean, 'machakos')) {
-                return asset('images/flags/machakos.png');
-            } elseif (str_contains($clean, 'kilifi')) {
-                return asset('images/flags/kilifi.png');
-            } elseif (str_contains($clean, 'uganda')) {
-                return asset('images/flags/uganda.svg');
-            } elseif (str_contains($clean, 'tanzania')) {
-                return asset('images/flags/tanzania.svg');
-            } elseif (str_contains($clean, 'rwanda')) {
-                return asset('images/flags/rwanda.svg');
-            }
-            return asset('images/flags/kenya.svg');
-        };
-
-        // Languages & Assignment types
-        $langsArr = is_array($professional->languages) ? $professional->languages : (is_string($professional->languages) ? array_map('trim', explode(',', $professional->languages)) : []);
-        $langsStr = implode(' • ', array_filter($langsArr));
-
-        $assignTypesArr = is_array($professional->assignment_types) ? $professional->assignment_types : (is_string($professional->assignment_types) ? array_map('trim', explode(',', $professional->assignment_types)) : []);
-        $assignTypesStr = implode(' • ', array_filter($assignTypesArr));
-    @endphp
-
-    <style>
-        .crew-side-padding {
-            padding-left: 1rem;
-            padding-right: 1rem;
-        }
-        @media (min-width: 640px) {
-            .crew-side-padding {
-                padding-left: 2rem;
-                padding-right: 2rem;
-            }
-        }
-        @media (min-width: 1024px) {
-            .crew-side-padding {
-                padding-left: 8% !important;
-                padding-right: 8% !important;
-            }
-        }
-
-        /* Ultra-thin hairline borders for Key Skills & Expertise section (defeats Bootstrap !important override) */
-        #skills-section {
-            border: 0.5px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        #skills-section .skills-thin-border-bottom {
-            border-bottom: 0.5px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        #skills-section .skills-thin-border-top {
-            border-top: 0.5px solid rgba(255, 255, 255, 0.08) !important;
-        }
-        #skills-section .skills-card {
-            border: 0.5px solid rgba(255, 255, 255, 0.12) !important;
-        }
-        #skills-section .skills-card:hover {
-            border-color: rgba(245, 158, 11, 0.4) !important;
-        }
-        #skills-section .skills-pill {
-            border: 0.5px solid rgba(255, 255, 255, 0.18) !important;
-        }
-        #skills-section .skills-pill:hover {
-            border-color: rgba(245, 158, 11, 0.45) !important;
-        }
-        #skills-section .skills-core-pill {
-            border: 0.5px solid rgba(255, 255, 255, 0.18) !important;
-        }
-        #skills-section .skills-core-pill:hover {
-            border-color: rgba(245, 158, 11, 0.45) !important;
-        }
-        #skills-section .skills-icon-box {
-            border: 0.5px solid rgba(255, 255, 255, 0.12) !important;
-        }
-    </style>
-
-    <div class="bg-slate-50 text-slate-900 min-h-screen font-sans selection:bg-[#FF6B00] selection:text-white pb-28">
-
-        <!-- Flash Error / Success Notifications -->
-        @if(session('error'))
-            <div class="w-full crew-side-padding pt-4">
-                <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between shadow-xs animate-fadeIn">
-                    <div class="flex items-center gap-2">
-                        <span class="text-base">⚠️</span>
-                        <span>{{ session('error') }}</span>
-                    </div>
-                    <button type="button" onclick="this.parentElement.remove()" class="text-rose-500 font-black text-xs hover:text-rose-700">✕</button>
-                </div>
-            </div>
-        @endif
-
-        @if(session('success'))
-            <div class="w-full crew-side-padding pt-4">
-                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-between shadow-xs animate-fadeIn">
-                    <div class="flex items-center gap-2">
-                        <span class="text-base">✓</span>
-                        <span>{{ session('success') }}</span>
-                    </div>
-                    <button type="button" onclick="this.parentElement.remove()" class="text-emerald-600 font-black text-xs hover:text-emerald-800">✕</button>
-                </div>
-            </div>
-        @endif
-
-        <!-- 1. COVER PHOTO BANNER -->
-        <div class="w-full crew-side-padding pt-4">
-        <div class="relative h-60 sm:h-72 md:h-80 w-full overflow-hidden rounded-t-3xl bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950">
-            <img src="{{ $coverPhoto }}" alt="{{ $displayName }} Cover Header" class="w-full h-full object-cover object-center opacity-85 transform hover:scale-105 transition-transform duration-700">
-            <div class="absolute inset-0 bg-gradient-to-t from-[#090E1A] via-[#090E1A]/40 to-black/30"></div>
-
-            <!-- Glowing Available Marker (Top-Left of Hero, end-to-end) -->
-            <div class="absolute top-4 sm:top-5 left-4 sm:left-6 lg:left-8 z-10">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#032316]/90 border border-emerald-500/70 shadow-[0_0_24px_rgba(16,185,129,0.7)] backdrop-blur-md">
-                    <span class="relative flex h-2.5 w-2.5">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400 shadow-[0_0_10px_#10B981]"></span>
-                    </span>
-                    <span class="text-emerald-300 text-xs font-black tracking-wide">Available</span>
-                </div>
-            </div>
-
-            <!-- Top Right: Share & Wishlist / Save Icons (end-to-end) -->
-            <div class="absolute top-4 sm:top-5 right-4 sm:right-6 lg:right-8 z-10 flex items-center gap-2.5">
-                <!-- Share Profile Button -->
-                <button onclick="copyProfileLink()" type="button" class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white backdrop-blur-md border border-white/20 transition-all shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95" title="Share Profile">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+        <div class="cover-top">
+            <span class="avail"><i></i> Available</span>
+            <div class="cover-actions">
+                <button class="icon-btn" id="shareBtn" title="Share MyCV">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="5" r="2.5"/><circle cx="17" cy="19" r="2.5"/>
+                        <path d="M8.2 10.8l6.6-4.6M8.2 13.2l6.6 4.6"/>
+                    </svg>
                 </button>
-
-                <!-- Wishlist / Save Profile Button -->
-                <form method="POST" action="{{ route('client.favorites.toggle', $professional->id) }}" class="m-0">
-                    @csrf
-                    <button type="submit" class="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white backdrop-blur-md border border-white/20 transition-all shadow-lg flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95" title="{{ $isFavorited ? 'Saved to Wishlist' : 'Add to Wishlist' }}">
-                        <svg class="w-4 h-4 {{ $isFavorited ? 'fill-pink-500 text-pink-500' : 'text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+                @if(!$isSelf)
+                    <button class="icon-btn" id="favBtn" title="Favourite (Heart)" type="button" aria-label="Favourite">
+                        <svg id="favIcon" width="18" height="18" viewBox="0 0 24 24" fill="{{ !empty($isFavorited) ? '#FC0464' : 'none' }}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                        </svg>
                     </button>
-                </form>
-            </div>
-        </div>
-        </div>
-
-        <!-- 2. NAME & PROFILE DETAILS BAR -->
-        <div class="w-full crew-side-padding">
-        <div class="w-full bg-[#090E1A] rounded-b-3xl border-b border-slate-800/80 shadow-xl relative z-20">
-            <div class="w-full px-4 sm:px-6 lg:px-8 pb-6 pt-3">
-                <div class="flex flex-col md:flex-row items-start md:items-end justify-between gap-6 relative z-20">
-
-                    <!-- Left: Circular Avatar & Profile Info Lines -->
-                    <div class="flex items-start sm:items-center gap-4 sm:gap-6 -mt-14 sm:-mt-16">
-
-                        <!-- Circular Avatar (No tick on avatar photo) -->
-                        <div class="relative shrink-0">
-                            @if($photoUrl)
-                                <img src="{{ $photoUrl }}" alt="{{ $firstName }}" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-[#090E1A] shadow-2xl object-cover bg-slate-800">
-                            @else
-                                <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-[#090E1A] shadow-2xl bg-gradient-to-br from-[#FF7A00] to-[#E6007A] text-white font-black text-3xl sm:text-4xl flex items-center justify-center">
-                                    {{ strtoupper(substr($firstName, 0, 1)) }}
-                                </div>
-                            @endif
-                        </div>
-
-                        <!-- Meta Info Lines (Matching User Mockup) -->
-                        <div class="space-y-1.5 pt-2">
-
-                            <!-- 1. First Name + Verified Tick Show -->
-                            <div class="flex items-center gap-2.5 flex-wrap">
-                                <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight m-0">
-                                    {{ $firstName }}
-                                </h1>
-                                <!-- Verified Tick Icon shown right after first name -->
-                                <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shrink-0" title="Verified Profile">
-                                    <svg class="w-3 h-3 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                                </span>
-                            </div>
-
-                            <!-- 2. Category -->
-                            <div class="text-[#FF7A00] font-bold text-sm sm:text-base tracking-wide">
-                                {{ $professional->category ?: 'Photographer / Videographer' }}
-                            </div>
-
-                            <!-- 3. Skills (Skill Pills - White background with subtle colored border) -->
-                            <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
-                                @foreach($topSkills as $sIdx => $sName)
-                                    @php
-                                        $pillBg = match($sIdx % 3) {
-                                            0 => 'bg-white text-[#C2410C] border-[#FFDBB5]',
-                                            1 => 'bg-white text-[#BE185D] border-[#FBCFE8]',
-                                            default => 'bg-white text-[#C2410C] border-[#FFDBB5]',
-                                        };
-                                    @endphp
-                                    <span class="px-3.5 py-0.5 rounded-full {{ $pillBg }} border font-extrabold text-[11px] sm:text-xs shadow-2xs">
-                                        {{ $sName }}
-                                    </span>
-                                @endforeach
-                            </div>
-
-                            <!-- 4. Username & Location (Under Skills) -->
-                            <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold pt-0.5">
-                                @if($rawUsername)
-                                    <span class="text-[#FFB800] font-black tracking-wide">
-                                        {{ '@' . ltrim($rawUsername, '@') }}
-                                    </span>
-                                @endif
-                                @if(!empty($locationStr))
-                                    <span class="text-slate-600 font-black">•</span>
-                                    <span class="text-slate-300 font-semibold">
-                                        {{ $locationStr }}
-                                    </span>
-                                @endif
-                            </div>
-
-                        </div>
-
+                @endif
+                <div class="share-drop" id="shareDrop">
+                    <strong>Share this MyCV</strong>
+                    <p style="font-size:12px;color:var(--muted)">Share at top only.</p>
+                    <div style="display:flex;gap:6px;margin-top:8px">
+                        <input readonly value="{{ route('crew.show', $professional->id) }}" style="flex:1;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:11px">
+                        <button style="background:var(--ink);color:#FDC204;border:0;border-radius:8px;padding:8px 10px;font-size:11px;font-weight:700" onclick="navigator.clipboard.writeText('{{ route('crew.show', $professional->id) }}');this.textContent='Copied!'">Copy</button>
                     </div>
-
-                    <!-- Right Column: RATINGS + Per Diem Stack on Left, CONNECT CTA on Right (Horizontal Layout Matching Mockup) -->
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 shrink-0 pt-3 md:pt-0">
-
-                        <!-- Left side of CTA: RATINGS & Per Diem Stack -->
-                        <div class="flex flex-col items-start gap-1.5">
-
-                            <!-- Ratings Stars Row -->
-                            <div class="flex items-center gap-2 text-xs font-bold">
-                                <span class="text-[11px] font-black uppercase tracking-wider text-slate-400">RATINGS</span>
-                                <div class="flex items-center gap-1.5 text-sm tracking-wider leading-none">
-                                    @if($reviewsCount > 0 && $avgRating > 0)
-                                        <div class="flex items-center text-amber-400">
-                                            @for($i = 1; $i <= 5; $i++)
-                                                @if($i <= round($avgRating))
-                                                    <span>★</span>
-                                                @else
-                                                    <span class="text-slate-600">★</span>
-                                                @endif
-                                            @endfor
-                                        </div>
-                                        <span class="text-white font-black text-xs ml-0.5">{{ number_format($avgRating, 1) }}</span>
-                                        <span class="text-slate-400 font-medium text-[11px]">({{ $reviewsCount }})</span>
-                                    @else
-                                        <div class="flex items-center text-amber-500 text-sm tracking-wider">
-                                            @for($i = 1; $i <= 5; $i++)
-                                                <span>☆</span>
-                                            @endfor
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <!-- Per Diem Row with Tier Dots -->
-                            <div class="flex items-center gap-2 text-xs sm:text-sm">
-                                <span class="text-slate-300 font-medium">per diem</span>
-                                <span class="text-[#FF7A00] font-black">{{ $currency }}</span>
-                                <!-- 5 Band Dots (Matching user mockup, opens Rate Bands modal on click) -->
-                                <button type="button" onclick="openRateBandsModal()" class="flex items-center gap-1.5 py-1 px-1 group cursor-pointer" title="Per Diem Band {{ $bandTier }} of 5 (Click to view rate guide)">
-                                    @for($b = 1; $b <= 5; $b++)
-                                        @if($b <= $bandTier)
-                                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#E6007A] inline-block shadow-xs group-hover:scale-125 transition-transform"></span>
-                                        @else
-                                            <span class="w-2.5 h-2.5 rounded-full border-2 border-[#E6007A]/70 bg-transparent inline-block group-hover:border-[#E6007A] group-hover:scale-125 transition-all"></span>
-                                        @endif
-                                    @endfor
-                                </button>
-                            </div>
-
-                        </div>
-
-                        <!-- Right: Main CONNECT CTA Button (With Comment Icon) -->
-                        <a href="{{ route('crew.select', $professional) }}" class="w-full sm:w-auto px-7 sm:px-8 py-3 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#E6007A] hover:opacity-95 text-white font-black text-xs sm:text-sm tracking-wider uppercase transition-all shadow-lg shadow-orange-500/30 text-decoration-none flex items-center justify-center gap-2 shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                            <span>CONNECT &rarr;</span>
-                        </a>
-
-                    </div>
-
+                    <button style="width:100%;margin-top:8px;background:linear-gradient(90deg,#FD8804,#FC0464);color:#fff;border:0;border-radius:8px;padding:9px;font-size:12px;font-weight:700" onclick="window.print()">⬇ Download PDF</button>
                 </div>
             </div>
         </div>
-        </div>
 
-    <!-- Sticky Section Navigation Tab Bar (WITH 8% PADDING ON BOTH SIDES) -->
-    <div class="sticky top-[76px] sm:top-[84px] z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs my-6 transition-all">
-        <div class="w-full crew-side-padding">
-            <div class="flex items-center gap-2 sm:gap-6 overflow-x-auto no-scrollbar py-3 text-xs font-bold text-slate-600">
-                <a href="#about-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>👤</span> <span>My Personal</span>
-                </a>
-                <a href="#skills-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>⚡</span> <span>Skills & Expertise</span>
-                </a>
-                <a href="#education-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>🎓</span> <span>Education</span>
-                </a>
-                <a href="#experience-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>💼</span> <span>Work Experience</span>
-                </a>
-                <a href="#portfolio-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>🖼️</span> <span>Portfolio</span>
-                </a>
-                <a href="#reviews-section" class="nav-tab-btn px-4 py-2 rounded-xl hover:bg-slate-100 hover:text-slate-900 transition-all shrink-0 font-extrabold flex items-center gap-1.5">
-                    <span>⭐</span> <span>Client Reviews</span>
-                </a>
-            </div>
-        </div>
-    </div>
-
-    <!-- Main 2-Column Layout (WITH 8% PADDING ON BOTH SIDES) -->
-    <div class="w-full crew-side-padding pt-2">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
-                <!-- LEFT COLUMN: Main Profile Content (Col Span 8) -->
-                <div class="lg:col-span-8 space-y-8">
-
-                    <!-- SECTION 1: MY PERSONA (3 TIERS) & WHERE I WORK (MATCHING EXACT USER MOCKUP) -->
-                    <section id="about-section" class="scroll-mt-40 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 md:p-10 shadow-xs space-y-7 sm:space-y-8">
-                        
-                        <!-- Header: MY PERSONA (Pink Uppercase Label) -->
-                        <div class="space-y-3">
-                            <span class="text-xs sm:text-[13px] font-black uppercase tracking-[0.2em] text-[#FF2D78] block">
-                                MY PERSONAL
+        <div class="cover-bottom">
+            <div class="cover-bottom-inner">
+                <div class="cover-left">
+                    @if($photoUrl && !str_contains($photoUrl, 'default_avatar'))
+                        <img class="avatar" src="{{ $photoUrl }}" alt="{{ $displayName }}">
+                    @else
+                        <div class="avatar avatar-initial">{{ strtoupper(substr(trim($displayName), 0, 1) ?: 'A') }}</div>
+                    @endif
+                    <div class="cover-info">
+                        <div class="name-row">
+                            <h1>{{ $displayName }}</h1>
+                            <span class="verified" title="Verified Professional">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
                             </span>
-
-                            <!-- TIER 1: TODAY (Up to 200 characters) -->
-                            <div class="space-y-3 pt-1">
-                                <div>
-                                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-none m-0">
-                                        Today
-                                    </h2>
-                                    <span class="text-xs sm:text-sm font-semibold text-slate-400 block mt-1.5">
-                                        24.10.26
-                                    </span>
-                                </div>
-
-                                <!-- Today Callout Card with Vertical Gradient Left Bar -->
-                                <div class="relative bg-[#FFF9F6] border border-[#FEDFD2] rounded-2xl p-5 sm:p-6 pl-7 sm:pl-8 shadow-xs">
-                                    <!-- Thick Left Gradient Border (Orange -> Pink) -->
-                                    <div class="absolute left-0 top-0 bottom-0 w-2 sm:w-2.5 bg-gradient-to-b from-[#FF7A00] via-[#FF4E45] to-[#E6007A] rounded-l-2xl"></div>
-
-                                    <!-- Content Text (Up to 200 characters) -->
-                                    <p class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed m-0">
-                                        {{ $todayHighlight }}
-                                    </p>
-                                </div>
-                            </div>
                         </div>
-
-                        <!-- TIER 2: ABOUT ME / PERSONAL BIO (80-150 words) -->
-                        <div class="space-y-4 pt-2">
-                            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight m-0">
-                                Personal Bio
-                            </h2>
-
-                            <div class="space-y-4 pt-1">
-                                @foreach($bioParagraphs as $paragraph)
-                                    <p class="text-sm sm:text-base text-slate-600 font-normal leading-relaxed m-0">
-                                        {!! nl2br(e($paragraph)) !!}
-                                    </p>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <!-- Divider (Matching Mockup) -->
-                        <hr class="border-t border-slate-200/80 my-2">
-
-                        <!-- WHERE I WORK (WITH COUNTY FLAGS + CITY NAMES) -->
-                        <div class="space-y-4">
-                            <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight m-0">
-                                Where I Work
-                            </h2>
-
-                            <!-- City Badges with Flags (Exact layout matching mockup, no truncation) -->
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-                                @foreach($workingCities as $cityItem)
+                        <div class="role">{{ $role }}</div>
+                        
+                        @if(count($allSkillsList) > 0)
+                            <div class="pills">
+                                @foreach(array_slice($allSkillsList, 0, 3) as $sIdx => $sName)
                                     @php
-                                        $flagUrl = $getFlagUrl($cityItem);
+                                        $pillColorClass = ($sIdx === 0) ? 'orange' : (($sIdx === 1) ? 'pink' : 'brown');
                                     @endphp
-                                    <div class="flex items-center gap-2.5 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3 bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl shadow-2xs hover:shadow-md transition-all duration-300 group">
-                                        <div class="w-10 h-7 sm:w-11 sm:h-7.5 rounded overflow-hidden border border-slate-200/90 shadow-2xs shrink-0 bg-slate-50 flex items-center justify-center p-0.5">
-                                            <img src="{{ $flagUrl }}" alt="{{ $cityItem }} Flag" class="w-full h-full object-cover rounded group-hover:scale-105 transition-transform">
-                                        </div>
-                                        <span class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                                            {{ $cityItem }}
-                                        </span>
-                                    </div>
+                                    <span class="pill {{ $pillColorClass }}">{{ $sName }}</span>
                                 @endforeach
-                            </div>
-
-                            @if($langsStr || $assignTypesStr)
-                                <div class="pt-4 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                                    @if($langsStr)
-                                        <div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/90 text-slate-700 font-semibold border border-slate-200/60">
-                                            <span>🗣️</span>
-                                            <span>Languages: <strong>{{ $langsStr }}</strong></span>
-                                        </div>
-                                    @endif
-                                    @if($assignTypesStr)
-                                        <div class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100/90 text-slate-700 font-semibold border border-slate-200/60">
-                                            <span>🎯</span>
-                                            <span>Specialties: <strong>{{ $assignTypesStr }}</strong></span>
-                                        </div>
-                                    @endif
-                                </div>
-                            @endif
-                        </div>
-
-                    </section>
-
-                    <!-- SECTION 2: SKILLS & EXPERTISE (CLEAN, ULTRA-THIN HAIRLINE BORDERS) -->
-                    <section id="skills-section" class="scroll-mt-40 bg-[#090E1A] text-white rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6" style="border: 0.5px solid rgba(255, 255, 255, 0.08) !important;">
-                        <div class="flex items-center justify-between pb-3 skills-thin-border-bottom" style="border-bottom: 0.5px solid rgba(255, 255, 255, 0.08) !important;">
-                            <div>
-                                <div class="flex items-center gap-2.5">
-                                    <span class="w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0 shadow-2xs font-bold text-sm" style="border: 0.5px solid rgba(245, 158, 11, 0.3) !important;">
-                                        ⚡
-                                    </span>
-                                    <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight m-0">Key Skills & Expertise</h2>
-                                </div>
-                                <div class="w-16 h-1 bg-gradient-to-r from-amber-400 to-[#FF7A00] rounded-full mt-2"></div>
-                            </div>
-                        </div>
-
-                        <div class="space-y-6">
-                            <!-- EXPERTISE AREAS (4 CARDS WITH DESCRIPTION & 3 KEY SKILLS) -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
-                                @foreach($displayExpertises as $expItem)
-                                    @php
-                                        $expName = $expItem['name'] ?? '';
-                                        $expDesc = $expItem['description'] ?? '';
-                                        $expIcon = $expItem['icon'] ?? '⚡';
-                                        $expImage = $expItem['image'] ?? null;
-                                        $expKeySkills = $expItem['key_skills'] ?? [];
-                                    @endphp
-                                    <div class="skills-card p-5 rounded-2xl bg-slate-900/90 hover:shadow-lg transition-all flex flex-col justify-between gap-4 group" style="border: 0.5px solid rgba(255, 255, 255, 0.12) !important;">
-                                        <div class="flex items-start gap-3.5">
-                                            <div class="relative shrink-0">
-                                                @if($expImage)
-                                                    <img src="{{ $expImage }}" alt="{{ $expName }}" class="skills-icon-box w-12 h-12 rounded-2xl object-cover shadow-2xs" style="border: 0.5px solid rgba(255, 255, 255, 0.12) !important;">
-                                                    <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-slate-800 text-amber-400 shadow-xs text-[10px] flex items-center justify-center font-bold" style="border: 0.5px solid rgba(255, 255, 255, 0.12) !important;">
-                                                        {{ $expIcon }}
-                                                    </span>
-                                                @else
-                                                    <div class="skills-icon-box w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-400 text-xl flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform" style="border: 0.5px solid rgba(245, 158, 11, 0.25) !important;">
-                                                        {{ $expIcon }}
-                                                    </div>
-                                                @endif
-                                            </div>
-                                            <div class="space-y-1.5 min-w-0 flex-1">
-                                                <h4 class="text-sm sm:text-base font-black text-white tracking-tight m-0">
-                                                    {{ $expName }}
-                                                </h4>
-                                                @if(!empty($expDesc))
-                                                    <p class="text-xs text-slate-300 font-medium leading-relaxed m-0">
-                                                        {{ $expDesc }}
-                                                    </p>
-                                                @endif
-                                            </div>
-                                        </div>
-
-                                        <!-- 3 Key Skills for this Expertise Area -->
-                                        <div class="pt-3 skills-thin-border-top space-y-1.5" style="border-top: 0.5px solid rgba(255, 255, 255, 0.08) !important;">
-                                            <span class="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 block">3 Key Skills</span>
-                                            <div class="flex flex-wrap gap-1.5">
-                                                @foreach($expKeySkills as $kSkill)
-                                                    <span class="skills-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 text-amber-300 text-[11px] sm:text-xs font-bold transition-all shadow-2xs" style="border: 0.5px solid rgba(255, 255, 255, 0.18) !important;">
-                                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                                                        <span>{{ $kSkill }}</span>
-                                                    </span>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-
-                            <!-- PART 2: CORE SKILLS & TAGS (3 PILLS UNDER EXPERTISE CARDS) -->
-                            <div class="space-y-3 pt-5 skills-thin-border-top" style="border-top: 0.5px solid rgba(255, 255, 255, 0.08) !important;">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-amber-400 text-sm font-black">🏷️</span>
-                                    <h3 class="text-xs font-black uppercase tracking-wider text-slate-300 m-0">Core Skills & Tags</h3>
-                                </div>
-
-                                <div class="flex flex-wrap gap-2.5">
-                                    @foreach($fixedCoreSkills as $skillTag)
-                                        <span class="skills-core-pill inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900/90 text-amber-300 text-xs font-bold hover:bg-slate-850 transition-all cursor-default shadow-xs" style="border: 0.5px solid rgba(255, 255, 255, 0.18) !important;">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-                                            <span>{{ trim($skillTag) }}</span>
-                                        </span>
-                                    @endforeach
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-
-                    <!-- SECTION 3: EDUCATION BACKGROUND (ALL SAVED EDUCATION RECORDS) -->
-                    <section id="education-section" class="scroll-mt-40 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                            <div class="flex items-center gap-2.5">
-                                <span class="w-8 h-8 rounded-full bg-[#FFF6EE] border border-[#FFE7D6] flex items-center justify-center shrink-0 shadow-2xs">
-                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="url(#africrew-icon-grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>
-                                    </svg>
-                                </span>
-                                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight m-0">Education & Training</h2>
-                            </div>
-                            @if(count($eduItems) > 0)
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                                    {{ count($eduItems) }} {{ Str::plural('Record', count($eduItems)) }}
-                                </span>
-                            @endif
-                        </div>
-
-                        @if(count($eduItems) > 0)
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                @foreach($eduItems as $idx => $edu)
-                                    @php
-                                        $eItem = is_string($edu) ? json_decode($edu, true) : $edu;
-                                        $sDate = $eItem['start_date'] ?? '';
-                                        $eDate = $eItem['end_date'] ?? '';
-                                        $startEduDisp = !empty($sDate) && strtotime($sDate) ? date('M Y', strtotime($sDate)) : trim(($eItem['start_month'] ?? '') . ' ' . ($eItem['start_year'] ?? $sDate));
-                                        $endEduDisp = !empty($eDate) && strtotime($eDate) ? date('M Y', strtotime($eDate)) : trim(($eItem['end_month'] ?? '') . ' ' . ($eItem['end_year'] ?? $eDate));
-                                        if ($startEduDisp && empty($endEduDisp) && !empty($sDate)) {
-                                            $endEduDisp = 'Present';
-                                        }
-                                    @endphp
-                                    <div class="p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 flex items-start gap-4 hover:border-amber-400 transition-all shadow-2xs">
-                                        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 flex items-center justify-center text-lg shrink-0 font-bold">
-                                            {{ $idx % 2 === 0 ? '🎓' : '📜' }}
-                                        </div>
-                                        <div class="space-y-0.5">
-                                            <span class="text-[10px] text-amber-900 font-extrabold uppercase tracking-wider block">
-                                                {{ !empty($eItem['degree']) ? $eItem['degree'] : ($eItem['field'] ?? 'Education & Training') }}
-                                            </span>
-                                            <h4 class="text-xs sm:text-sm font-black text-slate-900">{{ $eItem['institution'] ?? 'Academic Institution' }}</h4>
-                                            @if($startEduDisp || $endEduDisp)
-                                                <p class="text-[11px] text-slate-600 font-medium pt-0.5 flex items-center gap-1">
-                                                    <span>📅</span>
-                                                    <span>{{ $startEduDisp }} {{ $endEduDisp ? '- ' . $endEduDisp : '' }}</span>
-                                                </p>
-                                            @endif
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </div>
-                        @else
-                            <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-slate-500 text-xs italic text-center">
-                                No formal education records listed.
                             </div>
                         @endif
-                    </section>
-
-                    <!-- SECTION 4: WORK EXPERIENCE (MATCHING DARK THEME & BORDERS AS SKILLS) -->
-                    <section id="experience-section" class="scroll-mt-40 bg-[#090E1A] text-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-800 space-y-6">
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-                            <div>
-                                <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight m-0">Work Experience</h2>
-                                <div class="w-16 h-1 bg-gradient-to-r from-rose-500 to-amber-400 rounded-full mt-2"></div>
-                            </div>
-                            <span class="text-[10px] font-black uppercase tracking-wider text-rose-400 bg-rose-500/10 px-3.5 py-1 rounded-full border border-rose-500/20">
-                                Proven Track Record
+                        
+                        <div class="handle">
+                            <span class="loc" style="display:inline-flex;align-items:center;gap:6px;color:rgba(255,255,255,0.9);font-weight:600;font-size:13px;">
+                                <span style="font-size:14px;line-height:1;">📍</span>
+                                <span>{{ $locationStr }}</span>
                             </span>
                         </div>
-
-                        <div class="space-y-4">
-                            @if(count($expRecords) > 0)
-                                @foreach($expRecords as $exp)
-                                    @php
-                                        $xItem = is_string($exp) ? json_decode($exp, true) : $exp;
-                                        $sExpDate = $xItem['start_date'] ?? '';
-                                        $eExpDate = $xItem['end_date'] ?? '';
-                                        $startDisp = !empty($sExpDate) && strtotime($sExpDate) ? date('M Y', strtotime($sExpDate)) : trim(($xItem['start_month'] ?? '') . ' ' . ($xItem['start_year'] ?? $sExpDate));
-                                        $endDisp = !empty($eExpDate) && strtotime($eExpDate) ? date('M Y', strtotime($eExpDate)) : trim(($xItem['end_month'] ?? '') . ' ' . ($xItem['end_year'] ?? $eExpDate));
-                                        if ($startDisp && empty($endDisp) && !empty($sExpDate)) {
-                                            $endDisp = 'Present';
-                                        }
-                                    @endphp
-                                    <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-400/50 hover:shadow-lg transition-all space-y-2">
-                                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                                            <div>
-                                                <h3 class="text-base font-black text-white m-0">{{ $xItem['role'] ?? 'Lead Usher & Host' }}</h3>
-                                                <p class="text-xs text-amber-400 font-extrabold m-0">{{ $xItem['employer'] ?? 'Safaricom PLC' }}</p>
-                                            </div>
-                                            @if($startDisp || $endDisp)
-                                                <span class="px-3 py-1 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 text-white font-extrabold text-[10px] uppercase shadow-xs">
-                                                    {{ $startDisp }}{{ ($startDisp && $endDisp) ? ' - ' : '' }}{{ $endDisp }}
-                                                </span>
-                                            @elseif(!empty($xItem['type']))
-                                                <span class="px-3 py-1 rounded-full bg-slate-800 text-slate-300 font-extrabold text-[10px] uppercase shadow-xs">
-                                                    {{ $xItem['type'] }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <p class="text-xs text-slate-300 font-medium leading-relaxed m-0">
-                                            📍 {{ $professional->city ?: 'Nairobi' }}, Kenya • {{ $xItem['responsibilities'] ?? ($xItem['type'] ?? 'Freelance / Project-based') }}
-                                        </p>
-                                    </div>
-                                @endforeach
-                            @else
-                                <div class="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-2">
-                                    <span class="text-2xl block">💼</span>
-                                    <h3 class="text-sm font-black text-white m-0">Work Experience</h3>
-                                    <p class="text-xs text-slate-400 max-w-sm mx-auto m-0">No work experience records have been added to this profile yet.</p>
-                                </div>
-                            @endif
-                        </div>
-                    </section>
-
-                    <!-- SECTION 5: PORTFOLIO GALLERY (PROOF OF PROFESSIONALISM) -->
-                    <section id="portfolio-section" class="scroll-mt-40 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                            <div>
-                                <span class="text-[11px] font-black uppercase tracking-widest text-rose-500 block mb-1">EVIDENCE</span>
-                                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight m-0">Proof of Professionalism</h2>
-                            </div>
-                            @if(count($portfolioPhotos) > 0)
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                                    {{ count($portfolioPhotos) }} {{ Str::plural('Photo', count($portfolioPhotos)) }}
-                                </span>
-                            @endif
-                        </div>
-
-                        <!-- Seamless No-Gap Photo Grid Mosaic -->
-                        <div class="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/90 shadow-sm bg-slate-900">
-                            @if(count($portfolioPhotos) > 0)
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-0">
-                                    @foreach(array_slice($portfolioPhotos, 0, 8) as $idx => $gPhoto)
-                                        @php $gUrl = get_storage_url($gPhoto); @endphp
-                                        <div class="relative h-36 sm:h-44 md:h-48 overflow-hidden group cursor-pointer border-r border-b border-white/10 last:border-r-0" onclick="openLightboxByIndex({{ $idx }})">
-                                            <img src="{{ $gUrl }}" alt="{{ $displayName }} Project #{{ $idx + 1 }}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500 ease-out">
-                                            <div class="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center text-white font-black text-xs gap-1.5 backdrop-blur-[1px]">
-                                                <span class="px-3 py-1.5 rounded-full bg-slate-900/80 border border-white/20 text-white font-extrabold text-[11px] shadow-lg flex items-center gap-1.5">
-                                                    <span>🔍</span> <span>View</span>
-                                                </span>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @else
-                                <div class="p-8 bg-slate-50 text-center space-y-2">
-                                    <span class="text-3xl block">🖼️</span>
-                                    <h3 class="text-sm font-black text-slate-900 m-0">Portfolio Gallery</h3>
-                                    <p class="text-xs text-slate-500 max-w-sm mx-auto m-0">No event portfolio photos uploaded yet.</p>
-                                </div>
-                            @endif
-                        </div>
-                    </section>
-
-                    <!-- SECTION 6: CLIENT REVIEWS & TESTIMONIALS -->
-                    <section id="reviews-section" class="scroll-mt-40 bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
-                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                            <div>
-                                <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight m-0">What Clients Say</h2>
-                                <p class="text-xs text-slate-500 font-medium m-0">Verified reviews from event organizers who hired {{ $displayName }}.</p>
-                            </div>
-                            @if($reviewsCount > 0 && $avgRating > 0)
-                                <div class="flex items-center gap-2">
-                                    <div class="flex items-center text-amber-400 text-sm">
-                                        @for($i = 1; $i <= 5; $i++)
-                                            @if($i <= round($avgRating))
-                                                <span class="text-amber-400">★</span>
-                                            @else
-                                                <span class="text-slate-300">★</span>
-                                            @endif
-                                        @endfor
-                                    </div>
-                                    <span class="text-base font-black text-slate-900">{{ number_format($avgRating, 1) }}</span>
-                                    <span class="text-xs text-slate-400 font-bold">({{ $reviewsCount }})</span>
-                                </div>
-                            @endif
-                        </div>
-
-                        <div class="space-y-4">
-                            @if($reviews->count() > 0)
-                                @foreach($reviews as $rev)
-                                    @php
-                                        $cName = !empty($rev->client_name) ? $rev->client_name : ($rev->client->name ?? 'Verified Client');
-                                        $cInitial = strtoupper(substr($cName, 0, 1));
-                                        $eventNameStr = !empty($rev->event_name) ? $rev->event_name : (!empty($rev->client_company) ? $rev->client_company : 'Verified Event');
-                                        $dateStr = $rev->created_at ? $rev->created_at->format('M Y') : 'Recent Event';
-                                        $ratingVal = (int)($rev->rating ?: 5);
-                                    @endphp
-                                    <div class="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-white border border-slate-200/90 shadow-2xs space-y-3">
-                                        <div class="flex items-center justify-between gap-3 flex-wrap">
-                                            <div class="flex items-center gap-3">
-                                                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#FF7A00] to-[#E6007A] text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
-                                                    {{ $cInitial }}
-                                                </div>
-                                                <div>
-                                                    <div class="flex items-center gap-2">
-                                                        <h4 class="text-xs sm:text-sm font-black text-slate-900 m-0">{{ $cName }}</h4>
-                                                        <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[9px] shrink-0 border border-emerald-200">
-                                                            ✓ Verified Organizer
-                                                        </span>
-                                                    </div>
-                                                    <span class="text-[11px] text-slate-500 font-semibold block mt-0.5">{{ $dateStr }} • {{ $eventNameStr }}</span>
-                                                </div>
-                                            </div>
-                                            <div class="flex items-center gap-1 text-amber-400 text-sm">
-                                                @for($i = 1; $i <= 5; $i++)
-                                                    <span>{{ $i <= $ratingVal ? '★' : '☆' }}</span>
-                                                @endfor
-                                            </div>
-                                        </div>
-                                        <p class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed italic m-0 bg-slate-50/80 p-3.5 rounded-xl border border-slate-100">
-                                            "{{ $rev->comment }}"
-                                        </p>
-                                    </div>
-                                @endforeach
-                            @else
-                                <div class="p-8 rounded-2xl bg-slate-50 border border-slate-200/90 text-center space-y-2">
-                                    <span class="text-2xl text-amber-400 block">⭐</span>
-                                    <h3 class="text-sm font-black text-slate-900 m-0">No client reviews yet</h3>
-                                    <p class="text-xs text-slate-500 font-medium max-w-sm mx-auto m-0">Reviews from event organizers will appear here once bookings are completed.</p>
-                                </div>
-                            @endif
-                        </div>
-                    </section>
-
+                    </div>
                 </div>
 
-                <!-- RIGHT COLUMN: Sticky Booking & Stats Sidebar (Col Span 4) -->
-                <div class="lg:col-span-4 lg:sticky lg:top-40 space-y-6">
-
-                    <!-- CARD 1: Quick Booking Form Widget -->
-                    <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-xl space-y-5" id="booking-sidebar">
-
-                        <!-- Chat Speech Bubble Header -->
-                        <div class="flex items-start gap-3 bg-slate-950 text-white border border-slate-800 rounded-2xl p-4 shadow-md">
-                            @if($photoUrl)
-                                <img src="{{ $photoUrl }}" alt="{{ $displayName }}" class="w-11 h-11 rounded-xl object-cover border-2 border-amber-400 shadow-xs shrink-0">
-                            @else
-                                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-rose-500 text-slate-950 font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
-                                    {{ strtoupper(substr($displayName, 0, 1)) }}
-                                </div>
-                            @endif
-                            <div class="space-y-1">
-                                <h3 class="text-xs font-black text-amber-400 m-0">Hi, I'm {{ strtok($displayName, ' ') }}. 👋</h3>
-                                <p class="text-[11px] text-slate-300 font-medium leading-relaxed m-0">
-                                    "Tell me a little about your event and what you need. I'd be happy to see if I'm the right fit!"
-                                </p>
-                            </div>
+                <div class="cover-right">
+                    <div class="cover-stats-box">
+                        <div class="cover-rating-box" onclick="openAllReviewsModal()" title="Click to view all reviews">
+                            <span class="ratings-label">RATINGS</span>
+                            <span class="stars">
+                                @for($i = 1; $i <= 5; $i++)
+                                    {{ $i <= round($avgRating) ? '★' : '☆' }}
+                                @endfor
+                            </span>
+                            <span class="rating-score">{{ number_format($avgRating, 1) }}</span>
+                            <span class="rating-count">({{ $reviewsCount }})</span>
                         </div>
-
-                        <!-- Quick Booking Inputs Form -->
-                        <form method="GET" action="{{ route('crew.select', $professional) }}" class="space-y-4">
-
-                            <!-- Question 1: What service do you need -->
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1">
-                                    WHAT SERVICE DO YOU NEED?
-                                </label>
-                                <select name="category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-xs text-slate-900 font-bold outline-none focus:border-rose-500 transition-all cursor-pointer">
-                                    <option value="{{ $professional->category }}">{{ $professional->category }} (Primary)</option>
-                                    @if(!empty($savedExpertises))
-                                        @foreach($savedExpertises as $expItem)
-                                            <option value="{{ $expItem['name'] ?? '' }}">{{ $expItem['name'] ?? '' }}</option>
-                                        @endforeach
-                                    @endif
-                                    <option value="Event Staff">General Event Staff</option>
-                                </select>
-                            </div>
-
-                            <!-- Question 2: Date & Shift -->
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <div>
-                                    <label class="block text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                                        <span>DATE (FROM)</span>
-                                        <span class="text-[9px] font-black text-rose-600 bg-rose-50 px-1 py-0.5 rounded border border-rose-200">START</span>
-                                    </label>
-                                    <input type="text" id="crew_show_event_date" name="event_date" value="{{ date('d M Y', strtotime('+2 days')) }}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-900 font-bold outline-none focus:border-rose-500 cursor-pointer">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                                        <span>DURATION</span>
-                                        <span class="text-[9px] font-black text-slate-500">SHIFT</span>
-                                    </label>
-                                    <select name="shift_duration" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs text-slate-900 font-bold outline-none focus:border-rose-500 transition-all cursor-pointer">
-                                        <option value="1_day" selected>1 Day Shift</option>
-                                        <option value="2_days">2 Days Shift</option>
-                                        <option value="3_days">3 Days Shift</option>
-                                        <option value="multi_day">Full Event Duration</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Question 3: Location Dropdown -->
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1">
-                                    WHERE IS IT HAPPENING?
-                                </label>
-                                <select name="location" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-xs text-slate-900 font-bold outline-none focus:border-rose-500 transition-all cursor-pointer">
-                                    <option value="{{ $locationStr }}">{{ $locationStr }}</option>
-                                    @if(!empty($citiesArr))
-                                        @foreach($citiesArr as $ct)
-                                            @if(trim($ct) && trim($ct) !== $locationStr)
-                                                <option value="{{ trim($ct) }}">{{ trim($ct) }}</option>
-                                            @endif
-                                        @endforeach
-                                    @endif
-                                    <option value="Nairobi, Kenya">Nairobi, Kenya</option>
-                                    <option value="Mombasa, Kenya">Mombasa, Kenya</option>
-                                    <option value="Kisumu, Kenya">Kisumu, Kenya</option>
-                                    <option value="Nakuru, Kenya">Nakuru, Kenya</option>
-                                </select>
-                            </div>
-
-                            <!-- Question 4: Optional Notes -->
-                            <div>
-                                <label class="block text-[10px] font-black uppercase tracking-wider text-slate-700 mb-1">
-                                    EVENT DETAILS / NOTES (OPTIONAL)
-                                </label>
-                                <textarea name="requirements" rows="2" placeholder="Tell me more about your event..." class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-rose-500 font-medium"></textarea>
-                            </div>
-
-                            <!-- Submit CTA Buttons -->
-                            <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-[#FF7A00] to-[#E6007A] hover:opacity-95 text-white font-black text-xs uppercase tracking-widest transition-all shadow-xl shadow-orange-500/25 flex items-center justify-center gap-2 cursor-pointer">
-                                <span>HIRE {{ strtoupper(strtok($displayName, ' ')) }} NOW →</span>
-                            </button>
-
-                            <button type="button" onclick="addCrewToTeamBasket({{ json_encode([
-                                'id' => $professional->id,
-                                'full_name' => $displayName,
-                                'profile_photo_url' => $photoUrl ?: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
-                                'category' => $professional->category ?: 'Event Crew'
-                            ]) }})" class="w-full py-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 hover:bg-amber-500 hover:text-slate-950 font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-2xs cursor-pointer">
-                                <span>⊕ ADD TO MY TEAM BASKET</span>
-                            </button>
-
-                            <div class="text-center pt-1">
-                                <span class="text-[10px] text-slate-400 font-semibold flex items-center justify-center gap-1">
-                                    <span>🔒</span> <span>Direct verified crewing booking</span>
-                                </span>
-                            </div>
-
-                        </form>
-
-                    </div>
-
-                    <!-- CARD 2: Quick Stats Cards (2x2 Grid) -->
-                    <div class="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-sm space-y-4">
-                        <h4 class="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2 m-0">
-                            Quick Stats
-                        </h4>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                                <div class="flex items-center gap-2 text-slate-900 font-black text-base">
-                                    <span>💼</span>
-                                    <span>{{ $professional->completed_gigs_count }}</span>
-                                </div>
-                                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mt-0.5">Events done</span>
-                            </div>
-
-                            <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80">
-                                <div class="flex items-center gap-2 text-amber-900 font-black text-base">
-                                    <span>★</span>
-                                    <span>{{ $reviewsCount > 0 && $avgRating > 0 ? number_format($avgRating, 1) : '—' }}</span>
-                                </div>
-                                <span class="text-[10px] text-amber-800 font-bold uppercase tracking-wider block mt-0.5">Avg. rating</span>
-                            </div>
-
-                            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                                <div class="flex items-center gap-2 text-slate-900 font-black text-base">
-                                    <span>⚡</span>
-                                    <span>{{ $professional->on_time_rate ?: '100%' }}</span>
-                                </div>
-                                <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mt-0.5">On-time rate</span>
-                            </div>
-
-                            <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200/80">
-                                <div class="flex items-center gap-2 text-rose-950 font-black text-base">
-                                    <span>🏆</span>
-                                    <span>{{ $professional->experience_years ? $professional->experience_years . '+' : '1+' }}</span>
-                                </div>
-                                <span class="text-[10px] text-rose-800 font-bold uppercase tracking-wider block mt-0.5">Years exp</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- CARD 3: LET’S CONNECT (Under Quick Stats) -->
-                    <div id="lets-connect-section" class="p-6 rounded-3xl bg-gradient-to-br from-orange-50/80 via-pink-50/50 to-amber-50/70 border border-orange-200/80 shadow-sm space-y-4">
-                        <div class="flex items-center justify-between gap-2">
-                            <h4 class="text-sm sm:text-base font-black text-slate-900 tracking-tight m-0 flex items-center gap-2">
-                                <span>🤝</span>
-                                <span>Let’s Connect</span>
-                            </h4>
-                            <span class="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-[#FF2D78] bg-pink-100/90 border border-pink-200/80 px-2.5 py-0.5 rounded-full whitespace-nowrap">
-                                Personal Invitation
+                        
+                        <div class="perdiem-box" onclick="openRateBandsModal()" title="Click to view Per Diem Rate Bands">
+                            <span class="perdiem-label">per diem</span>
+                            <span class="perdiem-currency">{{ $currency }}</span>
+                            <span class="dots">
+                                <i class="{{ $bandTier >= 1 ? 'on' : '' }}"></i>
+                                <i class="{{ $bandTier >= 2 ? 'on' : '' }}"></i>
+                                <i class="{{ $bandTier >= 3 ? 'on' : '' }}"></i>
+                                <i class="{{ $bandTier >= 4 ? 'on' : '' }}"></i>
+                                <i class="{{ $bandTier >= 5 ? 'on' : '' }}"></i>
                             </span>
                         </div>
-
-                        <p class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed m-0">
-                            {{ $letsConnectText }}
-                        </p>
-
-                        <div class="flex flex-col gap-2.5 pt-1">
-                            <a href="{{ route('crew.select', $professional) }}" class="w-full py-2.5 px-4 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#E6007A] hover:opacity-95 text-white font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-center">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                                <span>Message / Inquire Now &rarr;</span>
-                            </a>
-                            <button type="button" onclick="copyProfileLink()" class="w-full py-2 px-4 rounded-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 font-bold text-xs shadow-2xs hover:shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer">
-                                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                                <span>Share Profile</span>
-                            </button>
-                        </div>
                     </div>
 
-                    <!-- CARD 4: VERIFIED REFEREE DETAILS (Under Let's Connect) -->
-                    @if(count($publicVerifiedReferees) > 0)
-                        <div id="verified-referees-section" class="bg-white border border-emerald-200/90 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-                            <div class="flex items-center justify-between gap-2 border-b border-emerald-100/80 pb-3">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold border border-emerald-200 shrink-0">
-                                        🛡️
-                                    </span>
-                                    <div>
-                                        <h4 class="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-900 m-0">
-                                            Verified Referees
-                                        </h4>
-                                        <span class="text-[10px] text-slate-500 font-medium">Confirmed work references</span>
+                    @if($isSelf)
+                        <a href="{{ route('professional.profile') }}" class="connect" style="background:#0F172A;color:#FFFFFF;text-decoration:none;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                            </svg>
+                            <span>EDIT MY PROFILE</span>
+                        </a>
+                    @else
+                        <button class="connect" onclick="document.getElementById('floatCard').scrollIntoView({behavior:'smooth'})">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                                <circle cx="9" cy="12" r="0.75" fill="currentColor"/>
+                                <circle cx="12" cy="12" r="0.75" fill="currentColor"/>
+                                <circle cx="15" cy="12" r="0.75" fill="currentColor"/>
+                            </svg>
+                            <span>CONNECT &rarr;</span>
+                        </button>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SUBMENU NAVIGATION -->
+    <nav class="submenu">
+        <div class="submenu-inner">
+            <a href="#about" class="active" aria-label="About Me">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/></svg>
+                <span class="submenu-label">About Me</span>
+            </a>
+            <a href="#myskills" aria-label="MySkills">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor" stroke="none"/></svg>
+                <span class="submenu-label">MySkills</span>
+            </a>
+            @if(count($backendEducation) > 0)
+                <a href="#education" aria-label="Education">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9l10-5 10 5-10 5-10-5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>
+                    <span class="submenu-label">Education</span>
+                </a>
+            @endif
+            @if(count($backendWork) > 0)
+                <a href="#work" aria-label="Work Experience">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M2 12h20"/></svg>
+                    <span class="submenu-label">Work Experience</span>
+                </a>
+            @endif
+            @if(count($gallery) > 0)
+                <a href="#portfolio" aria-label="Portfolio">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5-9 9"/></svg>
+                    <span class="submenu-label">Portfolio</span>
+                </a>
+            @endif
+            @if($reviewsList->count() > 0)
+                <a href="#reviews" aria-label="MyReviews">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.2 6.6.7-4.9 4.5 1.3 6.6L12 16.8 6.1 20l1.3-6.6L2.5 8.9l6.6-.7L12 2z"/></svg>
+                    <span class="submenu-label">MyReviews</span>
+                </a>
+            @endif
+            @if(count($displayJourneyBlogs) > 0)
+                <a href="#journal" aria-label="Journal">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span class="submenu-label">Journal</span>
+                </a>
+            @endif
+        </div>
+    </nav>
+
+    <!-- MAIN PAGE 2-COLUMN GRID -->
+    <div class="page">
+        <div class="content">
+
+            <!-- 1. ABOUT ME (MyToday, MyBio, Where I Work) -->
+            <section class="section-line" id="about">
+                @if(!empty($todayHighlight))
+                    <div class="mytoday-wrap">
+                        <div class="mytoday">MyToday</div>
+                        <div class="mytoday-date" id="mytodayDate">{{ now()->format('d.m.y') }}</div>
+                    </div>
+                    <div class="today-card">
+                        <p>{{ $todayHighlight }}</p>
+                    </div>
+                @endif
+
+                @if(!empty($bioParagraphs))
+                    <div class="mybio-section">
+                        <div class="mytoday-wrap"><div class="mytoday">MyBio</div></div>
+                        <div class="bio-text">
+                            @foreach($bioParagraphs as $bp)
+                                <p>{{ $bp }}</p>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                <h2 style="margin-top:28px">Where I Work</h2>
+                <div class="where-grid">
+                    @foreach(array_slice($workingCities, 0, 4) as $wc)
+                        @php
+                            $m = $whereCardMeta[$wc] ?? ['flag' => '🇰🇪', 'desc' => 'Active Area'];
+                        @endphp
+                        <div class="where-card">
+                            <span class="flag">{{ $m['flag'] }}</span>
+                            <div>
+                                <strong>{{ $wc }}</strong>
+                                <div style="font-size:11px;color:var(--muted)">{{ $m['desc'] }}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+
+            <!-- 2. MYSKILLS & EXPERTISE (3 Cards in One Row: Name, Description & 3 Key Skills in Container) -->
+            <section class="section-line" id="myskills">
+                @if(count($backendExpertises) > 0)
+                    <div class="eyebrow">Specialization</div>
+                    <h2 style="margin-top:8px">Expertise</h2>
+                    <p style="font-size:13px;color:var(--muted);margin-top:6px">
+                        Specialized performance areas in one row • 3 verified key skills per domain.
+                    </p>
+
+                    <div class="exp-lines-3col" id="expLines">
+                        @foreach(array_slice($backendExpertises, 0, 3) as $eIdx => $exp)
+                            <div class="exp-col-card {{ $eIdx === 0 ? 'active' : '' }}" data-exp="{{ $exp['id'] }}" onclick="selectExpertise({{ $eIdx }})">
+                                <div>
+                                    <div class="icon">
+                                        <span style="font-size:24px;">{{ $exp['icon'] ?: '⚡' }}</span>
+                                    </div>
+                                    <h3>{{ $exp['name'] }}</h3>
+                                    <p class="desc">{{ $exp['description'] }}</p>
+                                </div>
+                                
+                                <!-- 3 Key Skills for this card -->
+                                <div class="card-key-skills">
+                                    <div class="card-skills-label">3 Key Skills:</div>
+                                    <div class="skills-pills">
+                                        @foreach(array_slice($exp['skills'], 0, 3) as $sk)
+                                            <span>{{ $sk }}</span>
+                                        @endforeach
                                     </div>
                                 </div>
-                                <span class="text-[9px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
-                                    ✓ {{ count($publicVerifiedReferees) }} Verified
-                                </span>
                             </div>
+                        @endforeach
+                    </div>
 
-                            <div class="space-y-2.5">
-                                @foreach($publicVerifiedReferees as $vRef)
-                                    <div class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-emerald-50/40 via-white to-slate-50 border border-emerald-200/70 shadow-2xs">
-                                        <div class="flex items-start justify-between gap-2">
-                                            <div class="min-w-0 flex-1">
-                                                <h5 class="font-black text-slate-900 text-xs sm:text-sm m-0 truncate">{{ $vRef['name'] }}</h5>
-                                                @if(!empty($vRef['organization']))
-                                                    <p class="text-[11px] sm:text-xs text-slate-600 font-semibold m-0 mt-1 flex items-center gap-1.5 truncate">
-                                                        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
-                                                        <span class="truncate">{{ $vRef['organization'] }}</span>
-                                                    </p>
-                                                @endif
-                                            </div>
-                                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[9px] border border-emerald-200 inline-flex items-center gap-0.5 shrink-0">
-                                                ✓ Verified
-                                            </span>
-                                        </div>
-                                    </div>
+                    @if(count($allSkillsList) > 0)
+                        <div class="core-skills-section">
+                            <h3 class="core-skills-title">Core Skills</h3>
+                            <div class="core-skills-tags">
+                                @foreach($allSkillsList as $skill)
+                                    <span>{{ $skill }}</span>
                                 @endforeach
                             </div>
                         </div>
                     @endif
+                @endif
+            </section>
 
+            <!-- 3. EDUCATION -->
+            @if(count($backendEducation) > 0)
+                <section class="section-line" id="education">
+                    <div class="eyebrow">Learning & Qualifications</div>
+                    <h2 style="margin-top:8px">Education</h2>
+                    
+                    <div class="scroll-box">
+                        <div class="timeline">
+                            @foreach($backendEducation as $ed)
+                                <div class="t-item">
+                                    <div class="t-card">
+                                        <div>
+                                            <h3>{{ $ed['degree'] }}</h3>
+                                            <div class="meta">{{ $ed['institution'] }}</div>
+                                            @if(!empty($ed['description']))
+                                                <p>{{ $ed['description'] }}</p>
+                                            @endif
+                                        </div>
+                                        <span class="date-pill" style="border-color:{{ $ed['badge_color'] }};color:{{ $ed['badge_color'] }};background:rgba(253,136,4,.10);">
+                                            {{ $ed['badge'] }}
+                                        </span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </section>
+            @endif
+
+            <!-- 4. WORK EXPERIENCE -->
+            @if(count($backendWork) > 0)
+                <section class="section-line" id="work">
+                    <div class="eyebrow">The Work Behind The Skills</div>
+                    <h2 style="margin-top:8px">Work Experience</h2>
+                    
+                    <div class="scroll-box">
+                        <div class="timeline">
+                            @foreach($backendWork as $wk)
+                                <div class="t-item">
+                                    <div class="t-card">
+                                        <div>
+                                            <h3>{{ $wk['role'] }}</h3>
+                                            <div class="meta">{{ $wk['employer'] }}</div>
+                                            @if(!empty($wk['description']))
+                                                <p>{{ $wk['description'] }}</p>
+                                            @endif
+                                        </div>
+                                        <span class="date-pill" style="border-color:{{ $wk['color'] }};color:{{ $wk['color'] }};background:rgba(253,136,4,.10);">
+                                            {{ $wk['period'] }}
+                                        </span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </section>
+            @endif
+
+            <!-- 5. PORTFOLIO -->
+            @if(count($gallery) > 0)
+                <section class="section-line" id="portfolio">
+                    <div class="eyebrow">Evidence</div>
+                    <h2 style="margin-top:8px">Portfolio</h2>
+                    <p style="font-size:12px;color:var(--muted);margin-top:4px">
+                        Proof of Professionalism • Desktop grid, mobile scroll left for bigger images
+                    </p>
+                    <div class="insta-grid">
+                        @foreach(array_slice($gallery, 0, 6) as $gIdx => $gPhoto)
+                            <img src="{{ $gPhoto }}" alt="Portfolio photo {{ $gIdx + 1 }}" loading="lazy">
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            <!-- 6. MYREVIEWS (2-at-a-time Carousel + Header Count & All Reviews Modal) -->
+            @if($reviewsList->count() > 0)
+                <section class="section-line" id="reviews">
+                    <div class="eyebrow">Trusted On Stage</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:8px;">
+                        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;">
+                            <h2 style="margin:0;display:inline-block;vertical-align:middle;cursor:pointer;" onclick="openAllReviewsModal()" title="Click to view all reviews">MyReviews</h2>
+                            <button type="button" onclick="openAllReviewsModal()" style="display:inline-flex;align-items:center;gap:6px;background:var(--soft);border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;" title="Click to view all reviews">
+                                <span style="color:#FDC204;font-size:14px;">★ {{ number_format($avgRating, 1) }}</span>
+                                <span style="color:var(--muted);">•</span>
+                                <span>{{ $reviewsCount }} {{ Str::plural('Review', $reviewsCount) }}</span>
+                                <span style="font-size:11px;color:var(--accent-ink);margin-left:2px;font-weight:800;">(View All) →</span>
+                            </button>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <button type="button" id="revPrevBtn" onclick="slideReviews(-1)" aria-label="Previous Reviews" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;font-size:13px;cursor:pointer;transition:all .2s;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+                                ◀
+                            </button>
+                            <button type="button" id="revNextBtn" onclick="slideReviews(1)" aria-label="Next Reviews" style="width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;font-size:13px;cursor:pointer;transition:all .2s;box-shadow:0 1px 4px rgba(0,0,0,0.04);">
+                                ▶
+                            </button>
+                        </div>
+                    </div>
+                    <p style="font-size:13px;color:var(--muted);margin-top:6px">
+                        Rated {{ number_format($avgRating, 1) }} — trusted on stage, every time. Showing 2 reviews per slide. Click review count to see all.
+                    </p>
+
+                    <!-- Reviews Carousel Track (2 shown at one time on desktop, 1 on mobile) -->
+                    <div class="reviews-carousel-wrapper" id="reviewsCarouselBox">
+                        <div class="reviews-carousel-track" id="reviewsCarouselTrack">
+                            @foreach($reviewsList as $rev)
+                                <div class="review-slide-card">
+                                    <div>
+                                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                                            <div class="stars" style="color:#FDC204;letter-spacing:2px;font-size:15px;">
+                                                @for($i = 1; $i <= 5; $i++)
+                                                    {{ $i <= round($rev->rating ?? 5) ? '★' : '☆' }}
+                                                @endfor
+                                            </div>
+                                            @if(!empty($rev->created_at))
+                                                <span style="font-size:11px;color:var(--muted)">{{ \Carbon\Carbon::parse($rev->created_at)->format('M Y') }}</span>
+                                            @endif
+                                        </div>
+                                        <p style="font-size:13.5px;font-weight:600;color:var(--ink);margin-top:12px;line-height:1.6;font-style:italic;">
+                                            “{{ $rev->comment }}”
+                                        </p>
+                                    </div>
+                                    <div class="who" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;">
+                                        <span>🇰🇪</span>
+                                        <div>
+                                            <strong style="color:var(--ink);font-size:13px;display:block;">{{ $rev->client_name ?: 'Verified Client' }}</strong>
+                                            <span>{{ $rev->event_type ?: 'Event Organizer' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </section>
+            @endif
+
+            <!-- 7. JOURNAL (Career Stories) -->
+            @if(count($displayJourneyBlogs) > 0)
+                <section class="section-line" id="journal">
+                    <div class="eyebrow">AfriCrew Blogs</div>
+                    <h2 style="margin-top:8px">Journal</h2>
+                    <p style="font-size:13px;color:var(--muted);margin-top:6px">
+                        {{ count($displayJourneyBlogs) }} verified career {{ Str::plural('story', count($displayJourneyBlogs)) }} published.
+                    </p>
+                    <div class="journal-grid">
+                        @foreach($displayJourneyBlogs as $bIdx => $blog)
+                            @php
+                                $bTitle = $blog['title'] ?? 'Untitled Story';
+                                $bTag = $blog['tag'] ?? 'Career';
+                                $bDate = $blog['date'] ?? now()->format('d M Y');
+                                $bExcerpt = !empty($blog['excerpt']) ? $blog['excerpt'] : Str::limit(strip_tags($blog['story'] ?? ''), 120);
+                                $bImg = $blog['image'] ?? ($blog['photo'] ?? null);
+                                if (empty($bImg)) {
+                                    $bImg = asset('images/hero_event_ushers.jpg');
+                                }
+                                $bId = $blog['id'] ?? ('j-' . $bIdx);
+                            @endphp
+                            <article class="jcard" onclick="openStoryModal('{{ $bId }}')" style="cursor:pointer;">
+                                <img src="{{ $bImg }}" alt="{{ $bTitle }}" loading="lazy">
+                                <div class="body">
+                                    <div style="font-size:11px;color:var(--muted)">{{ $bDate }} • {{ $bTag }}</div>
+                                    <strong style="display:block;margin-top:4px;font-size:14px;color:var(--ink);">{{ $bTitle }}</strong>
+                                    <p style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.5;">{{ $bExcerpt }}</p>
+                                </div>
+
+                                <!-- Hidden story payload -->
+                                <div id="story-payload-{{ $bId }}" class="hidden"
+                                    data-title="{{ e($bTitle) }}"
+                                    data-tag="{{ e($bTag) }}"
+                                    data-date="{{ e($bDate) }}"
+                                    data-image="{{ e($bImg) }}"
+                                    data-story="{{ e($blog['story'] ?? '') }}">
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            <!-- 8. CLOSING (MyStats & Parting Shots) -->
+            <section class="section-line" id="closing" style="padding-bottom:48px">
+                <div class="eyebrow">Performance View</div>
+                <h2 style="margin-top:8px">MyStats</h2>
+                
+                <div class="stats-grid">
+                    <div class="stat-cell"><div class="num">{{ $eventsDone }}+</div><div class="label">Events Done</div></div>
+                    <div class="stat-cell"><div class="num">{{ number_format($avgRating, 1) }} ★</div><div class="label">Avg. Rating</div></div>
+                    <div class="stat-cell"><div class="num">100%</div><div class="label">On-Time Rate</div></div>
+                    <div class="stat-cell"><div class="num">{{ $yearsExp }}+</div><div class="label">Years Exp</div></div>
                 </div>
 
-            </div>
+                <div class="parting">
+                    <div class="parting-top">
+                        <h3>Let’s Connect</h3>
+                        <span class="parting-badge">PARTING SHOTS</span>
+                    </div>
+                    <p>Available for assignments and event crewing across {{ $locationStr }}. Let’s connect to discuss dates, requirements, and secure your event lineup!</p>
+                </div>
+            </section>
+
         </div>
 
+        <!-- ASIDE: STICKY LEAD CAPTURE WIDGET -->
+        <aside class="float-card" id="floatCard">
+            <div class="float-head">
+                <img src="{{ $photoUrl ?: asset('images/default_avatar.jpg') }}" alt="{{ $displayName }}">
+                <div>
+                    <h3 style="margin:0;font-size:18px">Hi, Meet {{ $displayName }}</h3>
+                    <small>{{ $role }} • {{ $professional->city ?: 'Nairobi' }}</small>
+                </div>
+            </div>
+
+            <div class="lead">
+                <label>Which event you are hiring this crew</label>
+                <input type="text" id="eventNameInput" name="event_name" placeholder="e.g. Wedding, Corporate Gala, Concert..." autocomplete="off">
+                <input type="hidden" id="serviceSelect" value="{{ count($backendExpertises) ? $backendExpertises[0]['name'] : $role }}">
+
+                <label>Date of the Gig / Event</label>
+                <div id="dateTrigger" style="position:relative;border:1px solid #E2E8F0;border-radius:14px;padding:9px 12px;cursor:pointer;background:var(--surface);display:flex;justify-content:space-between;align-items:center;">
+                    <span id="dateTriggerText" style="font-weight:600;font-size:14px;">Select Event day/s</span>
+                    <span style="font-size:12px;color:var(--muted)">▼</span>
+                </div>
+
+                <!-- Mini Multi-Date Calendar Picker -->
+                <div id="miniCal" style="display:none;margin-top:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                        <button type="button" id="calPrev" style="background:none;border:0;font-weight:bold;color:var(--ink);cursor:pointer;">◀</button>
+                        <strong id="calMonthYear" style="font-size:13px">November 2026</strong>
+                        <button type="button" id="calNext" style="background:none;border:0;font-weight:bold;color:var(--ink);cursor:pointer;">▶</button>
+                    </div>
+                    <div id="calGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+                        <small id="calHint" style="color:var(--muted)">Tap multiple days</small>
+                        <button type="button" id="calDone" style="background:linear-gradient(90deg,#FD8804,#FC0464);color:#fff;border:0;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:800;cursor:pointer;">Next →</button>
+                    </div>
+                </div>
+
+                <div id="selectedDates" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
+                <small style="font-size:11px;color:var(--muted)">Tap dates — select as many as you need</small>
+
+                <label>Venue</label>
+                <select id="venueSelect">
+                    @foreach($workingCities as $wc)
+                        <option>{{ $wc }}, {{ $professional->country ?: 'Kenya' }}</option>
+                    @endforeach
+                    <option>Other — tell us after sign in</option>
+                </select>
+            </div>
+
+            @if($isSelf)
+                <div style="margin-top:14px;padding:14px;border-radius:16px;background:#FFF1F2;border:1px solid #FECDD3;text-align:center;">
+                    <div style="font-size:12px;font-weight:800;color:#9F1239;margin-bottom:3px;">★ Your Public Crew Profile</div>
+                    <p style="font-size:11px;color:#BE123C;margin:0 0 10px 0;line-height:1.4;">This is your public showcase. Crew members cannot hire themselves.</p>
+                    <a href="{{ route('professional.profile') }}" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:10px 16px;background:#0F172A;color:#FFFFFF;border-radius:12px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(15,23,42,0.25);">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                        <span>Edit My Profile & Resume</span>
+                    </a>
+                </div>
+            @else
+                <div class="btn-row" style="display:flex;gap:10px;margin-top:12px">
+                    <button class="add-team" id="addTeamBtn">+ Add to Team</button>
+                    <button class="connect" id="floatConnect">Connect</button>
+                </div>
+            @endif
+        </aside>
     </div>
 
-    <!-- Per Diem Rate Bands Guide Modal -->
-    <div id="rate-bands-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4 select-none" onclick="closeRateBandsModal()">
-        <div class="relative max-w-md w-full bg-[#0B1120] border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 text-white" onclick="event.stopPropagation()">
-            <!-- Modal Header -->
-            <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center text-lg font-black">
-                        💳
-                    </span>
-                    <div>
-                        <h3 class="text-base sm:text-lg font-black text-white m-0">Per Diem Rate Bands</h3>
-                        <p class="text-xs text-slate-400 m-0">Standard rate tier reference</p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeRateBandsModal()" class="w-8 h-8 rounded-full bg-slate-800/90 text-slate-400 hover:text-white hover:bg-slate-700 flex items-center justify-center font-black text-sm transition-colors cursor-pointer" title="Close (Esc)">✕</button>
+    <div id="floatAnchor"></div>
+
+    <!-- FLOATING CONNECT BUBBLE (MOBILE) -->
+    @if($isSelf)
+        <a href="{{ route('professional.profile') }}" class="connect-bubble" id="connectBubble" style="text-decoration:none;background:#0F172A;">Edit Profile</a>
+    @else
+        <button class="connect-bubble" id="connectBubble">Connect</button>
+    @endif
+
+    <!-- TOAST -->
+    <div class="toast" id="toast"></div>
+
+    <!-- STORY READER MODAL -->
+    <div id="story-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:16px;">
+        <div style="background:var(--surface);border:1px solid var(--line);border-radius:24px;max-width:680px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);padding:24px;position:relative;color:var(--ink);">
+            <button type="button" onclick="closeStoryModal()" style="position:absolute;top:16px;right:16px;background:var(--soft);color:var(--ink);border:0;border-radius:50%;width:36px;height:36px;font-size:18px;display:grid;place-items:center;cursor:pointer;">✕</button>
+            <div id="story-modal-img-wrap" style="width:100%;height:240px;border-radius:16px;overflow:hidden;margin-bottom:16px;background:#111;">
+                <img id="story-modal-img" src="" alt="Story Cover" style="width:100%;height:100%;object-fit:cover;">
             </div>
-
-            <!-- Rate Bands List -->
-            <div class="space-y-2.5">
-                <!-- Tier 1 -->
-                <div class="flex items-center justify-between p-3.5 rounded-2xl {{ $bandTier === 1 ? 'bg-amber-500/15 border-2 border-amber-400/80 shadow-md' : 'bg-slate-900/80 border border-slate-800' }}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl {{ $bandTier === 1 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold' }} text-xs flex items-center justify-center shrink-0">1</span>
-                        <div>
-                            <span class="text-xs sm:text-sm font-bold text-white block">up to KES 5,000</span>
-                            @if($bandTier === 1)
-                                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">● {{ $firstName }}'s Band</span>
-                            @endif
-                        </div>
-                    </div>
-                    <span class="font-black text-amber-400 text-sm sm:text-base tracking-wider shrink-0">£ $</span>
-                </div>
-
-                <!-- Tier 2 -->
-                <div class="flex items-center justify-between p-3.5 rounded-2xl {{ $bandTier === 2 ? 'bg-amber-500/15 border-2 border-amber-400/80 shadow-md' : 'bg-slate-900/80 border border-slate-800' }}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl {{ $bandTier === 2 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold' }} text-xs flex items-center justify-center shrink-0">2</span>
-                        <div>
-                            <span class="text-xs sm:text-sm font-bold text-white block">KES 5,001–8,000</span>
-                            @if($bandTier === 2)
-                                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">● {{ $firstName }}'s Band</span>
-                            @endif
-                        </div>
-                    </div>
-                    <span class="font-black text-amber-400 text-sm sm:text-base tracking-wider shrink-0">£ $$</span>
-                </div>
-
-                <!-- Tier 3 -->
-                <div class="flex items-center justify-between p-3.5 rounded-2xl {{ $bandTier === 3 ? 'bg-amber-500/15 border-2 border-amber-400/80 shadow-md' : 'bg-slate-900/80 border border-slate-800' }}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl {{ $bandTier === 3 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold' }} text-xs flex items-center justify-center shrink-0">3</span>
-                        <div>
-                            <span class="text-xs sm:text-sm font-bold text-white block">KES 8,001–12,000</span>
-                            @if($bandTier === 3)
-                                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">● {{ $firstName }}'s Band</span>
-                            @endif
-                        </div>
-                    </div>
-                    <span class="font-black text-amber-400 text-sm sm:text-base tracking-wider shrink-0">£ $$$</span>
-                </div>
-
-                <!-- Tier 4 -->
-                <div class="flex items-center justify-between p-3.5 rounded-2xl {{ $bandTier === 4 ? 'bg-amber-500/15 border-2 border-amber-400/80 shadow-md' : 'bg-slate-900/80 border border-slate-800' }}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl {{ $bandTier === 4 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold' }} text-xs flex items-center justify-center shrink-0">4</span>
-                        <div>
-                            <span class="text-xs sm:text-sm font-bold text-white block">KES 12,001–50,000</span>
-                            @if($bandTier === 4)
-                                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">● {{ $firstName }}'s Band</span>
-                            @endif
-                        </div>
-                    </div>
-                    <span class="font-black text-amber-400 text-sm sm:text-base tracking-wider shrink-0">£ $$$$</span>
-                </div>
-
-                <!-- Tier 5 -->
-                <div class="flex items-center justify-between p-3.5 rounded-2xl {{ $bandTier === 5 ? 'bg-amber-500/15 border-2 border-amber-400/80 shadow-md' : 'bg-slate-900/80 border border-slate-800' }}">
-                    <div class="flex items-center gap-3">
-                        <span class="w-7 h-7 rounded-xl {{ $bandTier === 5 ? 'bg-amber-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-400 font-bold' }} text-xs flex items-center justify-center shrink-0">5</span>
-                        <div>
-                            <span class="text-xs sm:text-sm font-bold text-white block">KES 50,001–100,000</span>
-                            @if($bandTier === 5)
-                                <span class="text-[10px] font-extrabold text-amber-400 uppercase tracking-wider block">● {{ $firstName }}'s Band</span>
-                            @endif
-                        </div>
-                    </div>
-                    <span class="font-black text-amber-400 text-sm sm:text-base tracking-wider shrink-0">£ $$$$$</span>
-                </div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <span id="story-modal-tag" style="background:linear-gradient(90deg,#FD8804,#FC0464);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:99px;">Tag</span>
+                <span id="story-modal-date" style="font-size:12px;color:var(--muted)">Date</span>
             </div>
-
-            <!-- Got it Button -->
-            <button type="button" onclick="closeRateBandsModal()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-[#FF7A00] to-[#E6007A] text-white font-black text-xs uppercase tracking-wider hover:opacity-95 transition-opacity cursor-pointer">
-                Got It
-            </button>
+            <h2 id="story-modal-title" style="font-size:22px;font-weight:900;margin:0 0 16px;line-height:1.25;color:var(--ink);">Title</h2>
+            <div id="story-modal-body" style="font-size:14px;line-height:1.75;color:var(--ink);white-space:pre-line;">Body</div>
         </div>
     </div>
 
-    <!-- Lightbox Modal for Portfolio Photos with Left/Right Navigation -->
-    <div id="lightbox-modal" class="fixed inset-0 z-50 bg-slate-950/95 hidden items-center justify-center p-3 sm:p-6 backdrop-blur-md select-none" onclick="closeLightbox()">
-        <div class="relative max-w-5xl w-full flex flex-col items-center justify-center" onclick="event.stopPropagation()">
-
-            <!-- Top Control Bar (Counter & Close) -->
-            <div class="w-full flex items-center justify-between px-2 pb-3">
-                <span id="lightbox-counter" class="text-xs sm:text-sm font-extrabold text-white/90 bg-slate-900/80 border border-white/20 px-3.5 py-1.5 rounded-full shadow-lg backdrop-blur-md">
-                    1 / {{ count($portfolioPhotos) }}
+    <!-- ALL REVIEWS MODAL -->
+    <div id="all-reviews-modal-overlay" onclick="closeAllReviewsModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9999;backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;">
+        <div style="background:var(--surface);border:1px solid var(--line);border-radius:24px;max-width:680px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);padding:24px;position:relative;color:var(--ink);" onclick="event.stopPropagation()">
+            <button type="button" onclick="closeAllReviewsModal()" style="position:absolute;top:18px;right:18px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:50%;width:36px;height:36px;font-size:16px;display:grid;place-items:center;cursor:pointer;font-weight:700;">✕</button>
+            
+            <div style="margin-bottom:6px;">
+                <span style="font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--accent-ink);text-transform:uppercase;">CLIENT TESTIMONIALS</span>
+            </div>
+            
+            <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
+                <h2 style="font-size:24px;font-weight:900;margin:0;color:var(--ink);">All Reviews</h2>
+                <span style="background:var(--soft);border:1px solid var(--line);padding:4px 12px;border-radius:99px;font-size:12px;font-weight:700;color:var(--ink);">
+                    ★ {{ number_format($avgRating, 1) }} • {{ $reviewsCount }} {{ Str::plural('Review', $reviewsCount) }}
                 </span>
-                <button type="button" onclick="closeLightbox()" class="w-10 h-10 rounded-full bg-slate-900/80 hover:bg-slate-800 text-white border border-white/20 backdrop-blur-md flex items-center justify-center font-black text-sm transition-all hover:scale-110 active:scale-95 cursor-pointer shadow-lg" title="Close (Esc)">
-                    ✕
-                </button>
             </div>
-
-            <!-- Image Stage with Left / Right Navigation Arrows -->
-            <div class="relative w-full flex items-center justify-center">
-                <!-- Left Navigation Arrow (‹) -->
-                <button type="button" onclick="prevLightboxPhoto(event)" class="absolute left-2 sm:left-4 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20 backdrop-blur-md shadow-2xl flex items-center justify-center text-2xl sm:text-3xl font-black transition-all hover:scale-110 active:scale-95 cursor-pointer" title="Previous Photo (Left Arrow)">
-                    ‹
-                </button>
-
-                <!-- Centered Photo Display -->
-                <div class="w-full max-h-[72vh] sm:max-h-[78vh] flex items-center justify-center rounded-2xl overflow-hidden bg-black/60 border border-slate-800 shadow-2xl p-1">
-                    <img id="lightbox-img" src="" alt="Gallery Image" class="max-h-[70vh] sm:max-h-[76vh] w-auto max-w-full object-contain rounded-xl transition-all duration-300">
-                </div>
-
-                <!-- Right Navigation Arrow (›) -->
-                <button type="button" onclick="nextLightboxPhoto(event)" class="absolute right-2 sm:right-4 z-20 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-slate-900/85 hover:bg-slate-800 text-white border border-white/20 backdrop-blur-md shadow-2xl flex items-center justify-center text-2xl sm:text-3xl font-black transition-all hover:scale-110 active:scale-95 cursor-pointer" title="Next Photo (Right Arrow)">
-                    ›
-                </button>
+            
+            <div style="display:flex;flex-direction:column;gap:14px;">
+                @forelse($reviewsList as $rev)
+                    <div style="background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:18px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <div class="stars" style="color:#FDC204;letter-spacing:2px;font-size:15px;">
+                                @for($i = 1; $i <= 5; $i++)
+                                    {{ $i <= round($rev->rating ?? 5) ? '★' : '☆' }}
+                                @endfor
+                            </div>
+                            @if(!empty($rev->created_at))
+                                <span style="font-size:11px;color:var(--muted)">{{ \Carbon\Carbon::parse($rev->created_at)->format('d M Y') }}</span>
+                            @endif
+                        </div>
+                        <p style="font-size:13.5px;line-height:1.6;font-weight:600;color:var(--ink);margin:0 0 12px;font-style:italic;">
+                            “{{ $rev->comment }}”
+                        </p>
+                        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;">
+                            <span>🇰🇪</span>
+                            <div>
+                                <strong style="color:var(--ink);font-size:13px;display:block;">{{ $rev->client_name ?: 'Verified Client' }}</strong>
+                                <span>{{ $rev->event_type ?: 'Event Organizer' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div style="text-align:center;padding:36px 16px;color:var(--muted);background:var(--soft);border:1px dashed var(--line);border-radius:16px;">
+                        <div style="font-size:32px;color:#FDC204;margin-bottom:8px;">★</div>
+                        <strong style="color:var(--ink);font-size:15px;display:block;">No client reviews yet</strong>
+                        <p style="font-size:13px;margin:6px 0 0;line-height:1.5;">Book {{ $displayName }} for your next event and be the first client to leave a review!</p>
+                    </div>
+                @endforelse
             </div>
-
-            <!-- Bottom Caption -->
-            <p id="lightbox-caption" class="text-center text-xs sm:text-sm font-bold text-amber-300 pt-3 m-0"></p>
+            
+            <div style="margin-top:20px;text-align:right;">
+                <button type="button" onclick="closeAllReviewsModal()" style="background:var(--ink);color:#fff;border:0;padding:10px 22px;border-radius:99px;font-size:13px;font-weight:700;cursor:pointer;">Close</button>
+            </div>
         </div>
     </div>
 
-    <script>
-    const galleryPhotos = @json($galleryItems);
-    let currentPhotoIdx = 0;
+    <!-- PER DIEM RATE BANDS MODAL -->
+    <div id="rate-bands-modal-overlay" onclick="closeRateBandsModal()" style="display:none;position:fixed;inset:0;background:rgba(10,15,26,0.78);z-index:99999;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#0D1424;border:1px solid rgba(255,255,255,0.14);border-radius:24px;max-width:430px;width:100%;box-shadow:0 25px 60px -15px rgba(0,0,0,0.85);padding:24px 22px 22px;position:relative;color:#F9FAFB;box-sizing:border-box;" onclick="event.stopPropagation()">
+            
+            <!-- Header -->
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                    <div style="width:40px;height:40px;border-radius:50%;background:#1C2638;border:1px solid rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">
+                        💳
+                    </div>
+                    <div>
+                        <h3 style="font-size:16.5px;font-weight:800;color:#FFFFFF;margin:0;line-height:1.2;">Per Diem Rate Bands</h3>
+                        <span style="font-size:12px;color:#8B9BB4;font-weight:500;">Standard rate tier reference</span>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRateBandsModal()" aria-label="Close" style="width:32px;height:32px;border-radius:50%;background:#1C2638;border:1px solid rgba(255,255,255,0.12);color:#8B9BB4;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.color='#FFFFFF';this.style.background='#28354D';" onmouseout="this.style.color='#8B9BB4';this.style.background='#1C2638';">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
 
-    function openLightboxByIndex(idx) {
-        if (!galleryPhotos || galleryPhotos.length === 0) return;
-        currentPhotoIdx = (idx + galleryPhotos.length) % galleryPhotos.length;
-        updateLightboxUI();
-        const modal = document.getElementById('lightbox-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        document.body.style.overflow = 'hidden';
+            <!-- Rate Tiers List -->
+            @php
+                $talentFirstName = strtoupper(explode(' ', trim($displayName))[0]);
+                $rateTiers = [
+                    ['tier' => 1, 'label' => 'up to ' . $currency . ' 5,000', 'symbol' => '£ $'],
+                    ['tier' => 2, 'label' => $currency . ' 5,001–8,000', 'symbol' => '£ $$'],
+                    ['tier' => 3, 'label' => $currency . ' 8,001–12,000', 'symbol' => '£ $$$'],
+                    ['tier' => 4, 'label' => $currency . ' 12,001–50,000', 'symbol' => '£ $$$$'],
+                    ['tier' => 5, 'label' => $currency . ' 50,001–100,000', 'symbol' => '£ $$$$$'],
+                ];
+            @endphp
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                @foreach($rateTiers as $t)
+                    @php
+                        $isActive = ($bandTier === $t['tier']);
+                    @endphp
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-radius:14px;box-sizing:border-box;{{ $isActive ? 'background:rgba(245,158,11,0.06);border:1.5px solid #F59E0B;' : 'background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.1);' }}">
+                        <div style="display:flex;align-items:center;gap:14px;">
+                            <div style="width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;flex-shrink:0;{{ $isActive ? 'background:#F59E0B;color:#0B0F1A;' : 'background:#1C2638;color:#8B9BB4;' }}">
+                                {{ $t['tier'] }}
+                            </div>
+                            <div>
+                                <div style="font-size:13.5px;font-weight:700;color:#FFFFFF;letter-spacing:0.2px;">
+                                    {{ $t['label'] }}
+                                </div>
+                                @if($isActive)
+                                    <div style="font-size:10px;font-weight:800;color:#F59E0B;letter-spacing:0.5px;margin-top:2px;text-transform:uppercase;">
+                                        • {{ $talentFirstName }}'S BAND
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                        <div style="font-size:14px;font-weight:800;color:#F59E0B;letter-spacing:1px;white-space:nowrap;font-family:system-ui,-apple-system,sans-serif;">
+                            {{ $t['symbol'] }}
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+
+            <!-- Got It CTA Button -->
+            <button type="button" onclick="closeRateBandsModal()" style="margin-top:18px;width:100%;height:46px;background:linear-gradient(90deg,#FD8804,#FC0464);color:#FFFFFF;border:0;border-radius:14px;font-size:13.5px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 14px rgba(252,4,100,0.25);transition:opacity 0.2s;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
+                GOT IT
+            </button>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- SCRIPTS MATCHING AFRICREW MYCV RELEASE -->
+<script>
+// Enforce light theme
+document.documentElement.dataset.theme = 'light';
+localStorage.setItem('africrew_mycv_theme', 'light');
+
+// Share top toggle
+const shareBtn = document.getElementById('shareBtn');
+const shareDrop = document.getElementById('shareDrop');
+if (shareBtn && shareDrop) {
+    shareBtn.onclick = (e) => {
+        e.stopPropagation();
+        shareDrop.classList.toggle('open');
+    };
+}
+
+document.addEventListener('click', (e) => {
+    if (shareDrop && !e.target.closest('#shareDrop') && !e.target.closest('#shareBtn')) {
+        shareDrop.classList.remove('open');
     }
+});
 
-    function updateLightboxUI() {
-        if (!galleryPhotos || galleryPhotos.length === 0) return;
-        const item = galleryPhotos[currentPhotoIdx];
-        const imgEl = document.getElementById('lightbox-img');
-        imgEl.src = item.url;
-        document.getElementById('lightbox-caption').innerText = item.caption;
-        const counterEl = document.getElementById('lightbox-counter');
-        if (counterEl) {
-            counterEl.innerText = `${currentPhotoIdx + 1} / ${galleryPhotos.length}`;
-        }
-    }
+// Submenu intersection observer
+const publicHeader = document.getElementById('public-header');
+function syncSubmenuOffset() {
+    if (!publicHeader) return;
+    const headerHeight = Math.ceil(publicHeader.getBoundingClientRect().height);
+    document.documentElement.style.setProperty('--header-h', `${headerHeight}px`);
+}
+syncSubmenuOffset();
+window.addEventListener('resize', syncSubmenuOffset, { passive: true });
+if (publicHeader && 'ResizeObserver' in window) {
+    new ResizeObserver(syncSubmenuOffset).observe(publicHeader);
+}
 
-    function nextLightboxPhoto(e) {
-        if (e) e.stopPropagation();
-        if (!galleryPhotos || galleryPhotos.length === 0) return;
-        currentPhotoIdx = (currentPhotoIdx + 1) % galleryPhotos.length;
-        updateLightboxUI();
-    }
-
-    function prevLightboxPhoto(e) {
-        if (e) e.stopPropagation();
-        if (!galleryPhotos || galleryPhotos.length === 0) return;
-        currentPhotoIdx = (currentPhotoIdx - 1 + galleryPhotos.length) % galleryPhotos.length;
-        updateLightboxUI();
-    }
-
-    function closeLightbox() {
-        const modal = document.getElementById('lightbox-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        document.body.style.overflow = '';
-    }
-
-    function openRateBandsModal() {
-        const modal = document.getElementById('rate-bands-modal');
-        if (modal) {
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            document.body.style.overflow = 'hidden';
-        }
-    }
-
-    function closeRateBandsModal() {
-        const modal = document.getElementById('rate-bands-modal');
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            document.body.style.overflow = '';
-        }
-    }
-
-    document.addEventListener('keydown', (e) => {
-        const modal = document.getElementById('lightbox-modal');
-        if (modal && !modal.classList.contains('hidden')) {
-            if (e.key === 'ArrowRight') nextLightboxPhoto();
-            if (e.key === 'ArrowLeft') prevLightboxPhoto();
-            if (e.key === 'Escape') closeLightbox();
-        }
-        const bandsModal = document.getElementById('rate-bands-modal');
-        if (bandsModal && !bandsModal.classList.contains('hidden')) {
-            if (e.key === 'Escape') closeRateBandsModal();
+const links = document.querySelectorAll('.submenu a');
+const obs = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+            let active = null;
+            links.forEach((a) => {
+                const on = a.getAttribute('href') === '#' + entry.target.id;
+                a.classList.toggle('active', on);
+                if (on) active = a;
+            });
+            if (active && window.innerWidth <= 700) {
+                active.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            }
         }
     });
+}, { rootMargin: '-160px 0px -60% 0px' });
 
-    function copyProfileLink() {
-        const targetUrl = window.location.href;
-        
+document.querySelectorAll('.content section[id]').forEach((s) => {
+    if (s.id !== 'closing') obs.observe(s);
+});
+
+// Responsive float placement
+const floatCard = document.getElementById('floatCard');
+const anchor = document.getElementById('floatAnchor');
+const page = document.querySelector('.page');
+
+function placeFloat() {
+    if (!floatCard || !anchor || !page) return;
+    if (window.innerWidth <= 900) {
+        if (floatCard.parentNode !== anchor) {
+            anchor.appendChild(floatCard);
+            floatCard.style.position = 'static';
+            floatCard.style.margin = '0 16px 16px';
+        }
+    } else {
+        if (floatCard.parentNode !== page) {
+            page.appendChild(floatCard);
+            floatCard.style.margin = '';
+            floatCard.style.position = 'sticky';
+        }
+    }
+}
+placeFloat();
+window.addEventListener('resize', placeFloat);
+
+// Mobile Floating Connect Bubble
+const bubble = document.getElementById('connectBubble');
+function onScroll() {
+    if (!bubble || !floatCard) return;
+    if (window.innerWidth > 900) {
+        bubble.classList.remove('show');
+        return;
+    }
+    let r = floatCard.getBoundingClientRect();
+    if (r.bottom < 80) bubble.classList.add('show');
+    else bubble.classList.remove('show');
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+if (bubble && floatCard) {
+    bubble.onclick = () => floatCard.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Expertise Switcher Data from Blade (3 cards in 1 row)
+const expData = @json($backendExpertises);
+const serviceSelect = document.getElementById('serviceSelect');
+
+function selectExpertise(idx) {
+    document.querySelectorAll('.exp-col-card, .exp-col').forEach((c, i) => {
+        c.classList.toggle('active', i === idx);
+    });
+    const data = expData[idx] || expData[0];
+    if (data && serviceSelect) {
+        serviceSelect.value = data.name;
+    }
+}
+
+document.querySelectorAll('.exp-col-card, .exp-col').forEach((col, idx) => {
+    col.addEventListener('click', () => selectExpertise(idx));
+});
+
+// Lead capture action toast & seamless routing into hiring flow
+function leadToast(action) {
+    if ({{ $isSelf ? 'true' : 'false' }}) {
         if (typeof Swal !== 'undefined') {
             Swal.fire({
-                title: 'Share Profile',
-                html: `
-                    <div class="space-y-4 text-left p-1">
-                        <p class="text-xs text-slate-600 font-medium">Share this profile link with clients or event organizers:</p>
-                        <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-slate-900 truncate">${targetUrl}</span>
-                            <a href="${targetUrl}" target="_blank" class="text-xs font-black text-[#FF6B00] hover:underline shrink-0">Open →</a>
-                        </div>
-                    </div>
-                `,
-                icon: 'info',
-                showCancelButton: true,
-                confirmButtonText: '📋 Copy Link',
-                cancelButtonText: 'Close',
+                icon: 'warning',
+                title: 'Your Own Profile',
+                text: 'You cannot hire or book yourself.',
                 confirmButtonColor: '#FF6B00'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    navigator.clipboard.writeText(targetUrl);
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-end',
-                        icon: 'success',
-                        title: 'Profile link copied to clipboard!',
-                        showConfirmButton: false,
-                        timer: 2500
-                    });
-                }
             });
         } else {
-            navigator.clipboard.writeText(targetUrl);
-            alert(`Profile Link copied: ${targetUrl}`);
+            alert('You cannot hire yourself.');
         }
+        return;
     }
-    </script>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-    <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        if (typeof flatpickr !== 'undefined') {
-            flatpickr('#crew_show_event_date', {
-                dateFormat: 'd M Y',
-                minDate: 'today'
-            });
-        }
+    const eventName = document.getElementById('eventNameInput') ? document.getElementById('eventNameInput').value.trim() : '';
+    const s = serviceSelect ? serviceSelect.value : '{{ $role }}';
+    const dFmt = (window.selectedDates && window.selectedDates.length ? window.selectedDates.map(x => {
+        const dt = new Date(x + 'T00:00:00');
+        return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    }).join(', ') : 'date to confirm');
+    const dRaw = (window.selectedDates && window.selectedDates.length ? window.selectedDates.join(',') : '');
+    const v = document.getElementById('venueSelect') ? document.getElementById('venueSelect').value : '';
+    const t = document.getElementById('toast');
+    if (t) {
+        const displayEvent = eventName ? eventName + ' • ' : '';
+        t.textContent = action + ' saved: ' + displayEvent + dFmt + ' • ' + v + ' — Proceeding to Book Crew...';
+        t.style.display = 'block';
+    }
+    const targetUrl = '{{ route("hire.create") }}?crew={{ $professional->id }}&category=' + encodeURIComponent('{{ $role }}') + '&service=' + encodeURIComponent(s) + (eventName ? '&event_name=' + encodeURIComponent(eventName) : '') + (dRaw ? '&dates=' + encodeURIComponent(dRaw) : '') + '&location=' + encodeURIComponent(v);
+    setTimeout(() => {
+        window.location.href = targetUrl;
+    }, 1200);
+}
 
-        // Auto ScrollSpy Active Tab Highlight
-        const sections = document.querySelectorAll('section[id]');
-        const navTabs = document.querySelectorAll('.nav-tab-btn');
+const addTeamBtn = document.getElementById('addTeamBtn');
+if (addTeamBtn) addTeamBtn.onclick = () => leadToast('Add to Team');
 
-        function highlightActiveNavTab() {
-            let scrollY = window.pageYOffset;
-            sections.forEach(current => {
-                const sectionHeight = current.offsetHeight;
-                const sectionTop = current.offsetTop - 150;
-                const sectionId = current.getAttribute('id');
+const floatConnect = document.getElementById('floatConnect');
+if (floatConnect) floatConnect.onclick = () => leadToast('Inquiry');
 
-                if (scrollY > sectionTop && scrollY <= sectionTop + sectionHeight) {
-                    navTabs.forEach(tab => {
-                        tab.classList.remove('bg-slate-900', 'text-white', 'shadow-xs');
-                        tab.classList.add('hover:bg-slate-100', 'text-slate-600');
-                        if (tab.getAttribute('href') === `#${sectionId}`) {
-                            tab.classList.remove('hover:bg-slate-100', 'text-slate-600');
-                            tab.classList.add('bg-slate-900', 'text-white', 'shadow-xs');
-                        }
-                    });
-                }
-            });
-        }
+// Multi-day Interactive Calendar Picker
+let selectedDates = [];
+window.selectedDates = selectedDates;
+let calYear = 2026, calMonth = 10;
 
-        window.addEventListener('scroll', highlightActiveNavTab);
+function fmtDate(d) {
+    const dt = new Date(d + 'T00:00:00');
+    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function renderDates() {
+    const box = document.getElementById('selectedDates');
+    const trigger = document.getElementById('dateTriggerText');
+    if (!box || !trigger) return;
+    
+    if (!selectedDates.length) {
+        trigger.textContent = 'Select Event day/s';
+        box.innerHTML = '';
+        return;
+    }
+    trigger.textContent = selectedDates.map(fmtDate).join(', ');
+    box.innerHTML = selectedDates.map(d => '<span style="background:var(--soft);border:1px solid var(--line);padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;">' + fmtDate(d) + ' <b onclick="toggleDate(\'' + d + '\')" style="cursor:pointer;margin-left:4px">✕</b></span>').join('');
+}
+
+function renderCal() {
+    const grid = document.getElementById('calGrid');
+    const my = document.getElementById('calMonthYear');
+    if (!grid || !my) return;
+    
+    const mNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    my.textContent = mNames[calMonth] + ' ' + calYear;
+    
+    const firstDay = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    
+    let h = '<div style="font-weight:700;color:var(--muted)">Su</div><div style="font-weight:700;color:var(--muted)">Mo</div><div style="font-weight:700;color:var(--muted)">Tu</div><div style="font-weight:700;color:var(--muted)">We</div><div style="font-weight:700;color:var(--muted)">Th</div><div style="font-weight:700;color:var(--muted)">Fr</div><div style="font-weight:700;color:var(--muted)">Sa</div>';
+    
+    for (let i = 0; i < firstDay; i++) {
+        h += '<div></div>';
+    }
+    
+    for (let d = 1; d <= daysInMonth; d++) {
+        const iso = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+        const sel = selectedDates.indexOf(iso) !== -1;
+        h += '<button type="button" data-d="' + iso + '" aria-pressed="' + (sel ? 'true' : 'false') + '" style="padding:6px 0;border-radius:99px;border:0;cursor:pointer;touch-action:manipulation;background:' + (sel ? 'linear-gradient(90deg,#FD8804,#FC0464)' : 'var(--soft)') + ';color:' + (sel ? '#fff' : 'var(--ink)') + ';font-weight:600">' + d + '</button>';
+    }
+    grid.innerHTML = h;
+    
+    grid.querySelectorAll('button[data-d]').forEach(b => {
+        b.onclick = (ev) => {
+            ev.stopPropagation();
+            toggleDate(b.dataset.d);
+        };
     });
-    </script>
+}
+
+function toggleDate(iso) {
+    const idx = selectedDates.indexOf(iso);
+    if (idx !== -1) selectedDates.splice(idx, 1);
+    else selectedDates.push(iso);
+    selectedDates.sort();
+    window.selectedDates = selectedDates;
+    renderDates();
+    renderCal();
+}
+
+const dateTriggerEl = document.getElementById('dateTrigger');
+const miniCalEl = document.getElementById('miniCal');
+if (dateTriggerEl && miniCalEl) {
+    dateTriggerEl.onclick = (ev) => {
+        ev.stopPropagation();
+        const isHidden = miniCalEl.style.display === 'none' || miniCalEl.style.display === '';
+        miniCalEl.style.display = isHidden ? 'block' : 'none';
+        if (isHidden) renderCal();
+    };
+}
+
+const calPrevEl = document.getElementById('calPrev');
+if (calPrevEl) calPrevEl.onclick = (ev) => {
+    ev.stopPropagation();
+    calMonth--;
+    if (calMonth < 0) { calMonth = 11; calYear--; }
+    renderCal();
+};
+
+const calNextEl = document.getElementById('calNext');
+if (calNextEl) calNextEl.onclick = (ev) => {
+    ev.stopPropagation();
+    calMonth++;
+    if (calMonth > 11) { calMonth = 0; calYear++; }
+    renderCal();
+};
+
+const calDoneEl = document.getElementById('calDone');
+if (calDoneEl && miniCalEl) {
+    calDoneEl.onclick = (ev) => {
+        ev.stopPropagation();
+        miniCalEl.style.display = 'none';
+    };
+}
+renderDates();
+renderCal();
+
+// Favourite Heart Button
+const favBtn = document.getElementById('favBtn');
+if (favBtn) {
+    favBtn.onclick = () => {
+        const isSaved = favBtn.classList.toggle('saved');
+        const path = favBtn.querySelector('path');
+        if (path) {
+            path.setAttribute('fill', isSaved ? '#FC0464' : 'none');
+        }
+        favBtn.setAttribute('title', isSaved ? 'Saved to favourites' : 'Favourite');
+    };
+}
+
+// Reviews Carousel & Modal Logic
+let currentRevIdx = 0;
+function getRevStep() {
+    return window.innerWidth <= 700 ? 1 : 2;
+}
+
+function slideReviews(dir) {
+    const track = document.getElementById('reviewsCarouselTrack');
+    if (!track) return;
+    const total = track.children.length;
+    const step = getRevStep();
+    const maxIdx = Math.max(0, total - step);
+    if (maxIdx === 0 && dir !== 0) return;
+
+    currentRevIdx += dir;
+    if (currentRevIdx < 0) {
+        currentRevIdx = maxIdx;
+    } else if (currentRevIdx > maxIdx) {
+        currentRevIdx = 0;
+    }
+
+    const shiftPercent = (100 / step) * currentRevIdx;
+    track.style.transform = 'translateX(-' + shiftPercent + '%)';
+}
+
+window.addEventListener('resize', () => {
+    slideReviews(0);
+});
+
+// Touch / Swipe support for Reviews Carousel
+(function() {
+    const box = document.getElementById('reviewsCarouselBox');
+    if (!box) return;
+    let startX = 0;
+    box.addEventListener('touchstart', (e) => {
+        startX = e.touches[0].clientX;
+    }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+        const diffX = e.changedTouches[0].clientX - startX;
+        if (Math.abs(diffX) > 40) {
+            slideReviews(diffX < 0 ? 1 : -1);
+        }
+    }, { passive: true });
+})();
+
+function openAllReviewsModal() {
+    const overlay = document.getElementById('all-reviews-modal-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeAllReviewsModal() {
+    const overlay = document.getElementById('all-reviews-modal-overlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+if (new URLSearchParams(window.location.search).get('open_reviews') === '1') {
+    setTimeout(openAllReviewsModal, 150);
+}
+
+// Dynamic MyToday date
+(function() {
+    try {
+        const el = document.getElementById('mytodayDate');
+        if (!el) return;
+        const d = new Date();
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yy = String(d.getFullYear()).slice(2);
+        el.textContent = dd + '.' + mm + '.' + yy;
+    } catch (e) {}
+})();
+
+// Auto-adjust header offset to ensure zero visual gap on any device/resolution
+(function() {
+    function adjustHeaderGap() {
+        try {
+            const header = document.getElementById('public-header');
+            const page = document.getElementById('mycvRoot');
+            if (header && page) {
+                const hHeight = Math.round(header.getBoundingClientRect().height);
+                if (hHeight > 0) {
+                    page.style.setProperty('margin-top', hHeight + 'px', 'important');
+                }
+            }
+        } catch (e) {}
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', adjustHeaderGap);
+    } else {
+        adjustHeaderGap();
+    }
+    window.addEventListener('load', adjustHeaderGap);
+    window.addEventListener('resize', adjustHeaderGap);
+})();
+
+// Story Modal Reader
+function openStoryModal(id) {
+    const payload = document.getElementById('story-payload-' + id);
+    if (!payload) return;
+    
+    document.getElementById('story-modal-title').textContent = payload.dataset.title || '';
+    document.getElementById('story-modal-tag').textContent = payload.dataset.tag || 'Story';
+    document.getElementById('story-modal-date').textContent = payload.dataset.date || '';
+    document.getElementById('story-modal-body').textContent = payload.dataset.story || '';
+    
+    const imgWrap = document.getElementById('story-modal-img-wrap');
+    const img = document.getElementById('story-modal-img');
+    if (payload.dataset.image) {
+        img.src = payload.dataset.image;
+        imgWrap.style.display = 'block';
+    } else {
+        imgWrap.style.display = 'none';
+    }
+    
+    const overlay = document.getElementById('story-modal-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeStoryModal() {
+    const overlay = document.getElementById('story-modal-overlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+// Per Diem Rate Bands Modal
+function openRateBandsModal() {
+    const overlay = document.getElementById('rate-bands-modal-overlay');
+    if (overlay) overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+
+function closeRateBandsModal() {
+    const overlay = document.getElementById('rate-bands-modal-overlay');
+    if (overlay) overlay.style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+if (new URLSearchParams(window.location.search).get('open_bands') === '1') {
+    setTimeout(openRateBandsModal, 150);
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeStoryModal();
+        closeAllReviewsModal();
+        closeRateBandsModal();
+    }
+});
+</script>
 @endsection

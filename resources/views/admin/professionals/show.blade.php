@@ -45,7 +45,7 @@
                         {{ strtoupper($professional->category) }} • @ {{ $professional->username ?? Str::slug(strtok($professional->full_name, ' ')) }}
                     </div>
                     <div class="text-xs text-slate-500 font-semibold flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                        <span>📍 {{ $professional->city ?: 'Nairobi' }}, {{ $professional->country ?: 'Kenya' }}</span>
+                        <span>📍 {{ $professional->city ?: 'Not provided' }}, {{ $professional->country ?: 'Not provided' }}</span>
                         <span>•</span>
                         <span>Registered {{ $professional->created_at ? $professional->created_at->format('M j, Y') : 'N/A' }}</span>
                         <span>•</span>
@@ -170,25 +170,44 @@
                 Contact & Identity Details
             </h3>
 
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Email Address</span>
-                    <span class="font-black text-slate-900 text-sm">{{ $professional->email }}</span>
+                    <span class="font-black text-slate-900 text-sm">{{ $professional->email ?: 'Not provided' }}</span>
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Phone Number</span>
-                    <span class="font-black text-slate-900 text-sm">{{ $professional->phone }}</span>
+                    <span class="font-black text-slate-900 text-sm">{{ $professional->phone ?: 'Not provided' }}</span>
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Gender</span>
-                    <span class="font-black text-slate-900 text-sm">{{ $professional->gender ?: 'Not specified' }}</span>
+                    <span class="font-black text-slate-900 text-sm">{{ $professional->gender ?: 'Not provided' }}</span>
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Primary Location</span>
-                    <span class="font-black text-slate-900 text-sm">{{ $professional->city ?: 'Nairobi' }}, {{ $professional->country ?: 'Kenya' }}</span>
+                    <span class="font-black text-slate-900 text-sm">{{ $professional->city ?: 'Not provided' }}, {{ $professional->country ?: 'Not provided' }}</span>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">State / Region</span>
+                    <span class="font-black text-slate-900 text-sm">{{ $professional->state ?: 'Not provided' }}</span>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Date of Birth</span>
+                    <span class="font-black text-slate-900 text-sm">
+                        {{ $professional->date_of_birth ? \Carbon\Carbon::parse($professional->date_of_birth)->format('M j, Y') : 'Not provided' }}
+                    </span>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Years of Experience</span>
+                    <span class="font-black text-slate-900 text-sm">
+                        {{ $professional->experience_years !== null ? $professional->experience_years : 'Not provided' }}
+                    </span>
                 </div>
             </div>
 
@@ -196,7 +215,7 @@
             @php
                 $citiesArr = is_array($professional->other_cities) ? $professional->other_cities : (is_string($professional->other_cities) ? array_map('trim', explode(',', $professional->other_cities)) : []);
                 $prefLocsArr = is_array($professional->preferred_locations) ? $professional->preferred_locations : (is_string($professional->preferred_locations) ? array_map('trim', explode(',', $professional->preferred_locations)) : []);
-                $allCitiesCombined = array_values(array_unique(array_filter(array_merge([$professional->city ?: 'Nairobi'], $citiesArr, $prefLocsArr))));
+                $allCitiesCombined = array_values(array_unique(array_filter(array_merge([$professional->city], $citiesArr, $prefLocsArr))));
                 $allCitiesStr = implode(', ', $allCitiesCombined);
 
                 $langsArr = is_array($professional->languages) ? $professional->languages : (is_string($professional->languages) ? array_map('trim', explode(',', $professional->languages)) : []);
@@ -206,18 +225,65 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">📍 Working Cities / Locations</span>
-                    <span class="font-black text-slate-900">{{ $allCitiesStr ?: 'Nairobi' }}</span>
+                    <span class="font-black text-slate-900">{{ $allCitiesStr ?: 'Not provided' }}</span>
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">🗣️ Languages Spoken</span>
-                    <span class="font-black text-slate-900">{{ implode(', ', array_filter($langsArr)) ?: 'English, Swahili' }}</span>
+                    <span class="font-black text-slate-900">{{ implode(', ', array_filter($langsArr)) ?: 'Not provided' }}</span>
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">🎯 Preferred Event Types</span>
-                    <span class="font-black text-slate-900">{{ implode(', ', array_filter($assignTypesArr)) ?: 'Corporate Galas, Conferences, VIP' }}</span>
+                    <span class="font-black text-slate-900">{{ implode(', ', array_filter($assignTypesArr)) ?: 'Not provided' }}</span>
                 </div>
+            </div>
+        </div>
+
+        <div class="space-y-4 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                Crew Preferences &amp; Availability
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Availability</span>
+                    <span class="font-black text-slate-900">{{ $professional->availability ?: 'Not provided' }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Booking Policy</span>
+                    <span class="font-black text-slate-900">{{ $professional->booking_policy ?: 'Not provided' }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Profile Visibility</span>
+                    <span class="font-black text-slate-900">
+                        {{ $professional->is_public === null ? 'Not provided' : ($professional->is_public ? 'Public / discoverable' : 'Private') }}
+                    </span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">Education on Digital CV</span>
+                    <span class="font-black text-slate-900">
+                        {{ $professional->show_education_on_cv === null ? 'Not provided' : ($professional->show_education_on_cv ? 'Shown' : 'Hidden') }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+                @foreach([
+                    'Crew services' => $professional->services,
+                    'Availability dates' => $professional->availability_dates,
+                    'Blocked dates' => $professional->blocked_dates,
+                ] as $detailLabel => $detailValue)
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-1">{{ $detailLabel }}</span>
+                        @if(is_array($detailValue) && count($detailValue))
+                            <pre class="m-0 whitespace-pre-wrap break-words text-[11px] text-slate-700">{{ json_encode($detailValue, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                        @elseif(is_string($detailValue) && trim($detailValue) !== '')
+                            <span class="font-semibold text-slate-700">{{ $detailValue }}</span>
+                        @else
+                            <span class="text-slate-400 italic">Not provided</span>
+                        @endif
+                    </div>
+                @endforeach
             </div>
         </div>
 
@@ -258,6 +324,8 @@
                 <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 italic text-xs font-bold">
                     "{{ $professional->highlight_quote }}"
                 </div>
+            @else
+                <div class="text-xs text-slate-400 italic">No highlight quote provided.</div>
             @endif
 
             <!-- Social Links & Portfolio Grid (Admin Vetting Eyes Only) -->
@@ -394,6 +462,8 @@
                             @endforeach
                         </div>
                     </div>
+                @else
+                    <p class="text-xs text-slate-400 italic">No detailed expertise areas provided.</p>
                 @endif
             </div>
         </div>
@@ -413,27 +483,20 @@
                             $eExpDate = $xItem['end_date'] ?? '';
                             $startDisp = !empty($sExpDate) && strtotime($sExpDate) ? date('M Y', strtotime($sExpDate)) : trim(($xItem['start_month'] ?? '') . ' ' . ($xItem['start_year'] ?? $sExpDate));
                             $endDisp = !empty($eExpDate) && strtotime($eExpDate) ? date('M Y', strtotime($eExpDate)) : trim(($xItem['end_month'] ?? '') . ' ' . ($xItem['end_year'] ?? $eExpDate));
-                            if ($startDisp && empty($endDisp) && !empty($sExpDate)) {
-                                $endDisp = 'Present';
-                            }
                         @endphp
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-2">
                             <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <div>
-                                    <h4 class="font-black text-slate-900 text-sm">{{ $xItem['role'] ?? 'Lead Usher' }}</h4>
-                                    <span class="font-extrabold text-amber-700">{{ $xItem['employer'] ?? 'Event Organization' }}</span>
+                                    <h4 class="font-black text-slate-900 text-sm">{{ $xItem['role'] ?? 'Role not provided' }}</h4>
+                                    <span class="font-extrabold text-amber-700">{{ $xItem['employer'] ?? 'Employer not provided' }}</span>
                                 </div>
-                                @if($startDisp || $endDisp)
-                                    <span class="px-3 py-1 rounded-full bg-slate-900 text-white font-extrabold text-[10px] uppercase">
-                                        {{ $startDisp }}{{ ($startDisp && $endDisp) ? ' - ' : '' }}{{ $endDisp }}
-                                    </span>
-                                @endif
+                                <span class="px-3 py-1 rounded-full bg-slate-900 text-white font-extrabold text-[10px] uppercase">
+                                    {{ $startDisp ?: 'Start not provided' }} - {{ $endDisp ?: 'End not provided' }}
+                                </span>
                             </div>
-                            @if(!empty($xItem['responsibilities']))
-                                <p class="text-slate-600 font-medium pt-1 leading-relaxed">
-                                    {{ $xItem['responsibilities'] }}
-                                </p>
-                            @endif
+                            <p class="text-slate-600 font-medium pt-1 leading-relaxed">
+                                {{ $xItem['responsibilities'] ?? 'Responsibilities not provided.' }}
+                            </p>
 
                             @if(!empty($xItem['document']))
                                 <div class="pt-2 border-t border-slate-200/80 flex items-center justify-between flex-wrap gap-2">
@@ -443,6 +506,8 @@
                                         <span>📄</span> View Work Proof / Reference Document ↗
                                     </a>
                                 </div>
+                            @else
+                                <div class="pt-2 border-t border-slate-200/80 text-[11px] text-slate-400 italic">No supporting document uploaded.</div>
                             @endif
                         </div>
                     @endforeach
@@ -469,18 +534,13 @@
                             $eDate = $eItem['end_date'] ?? '';
                             $startEduDisp = !empty($sDate) && strtotime($sDate) ? date('M Y', strtotime($sDate)) : trim(($eItem['start_month'] ?? '') . ' ' . ($eItem['start_year'] ?? $sDate));
                             $endEduDisp = !empty($eDate) && strtotime($eDate) ? date('M Y', strtotime($eDate)) : trim(($eItem['end_month'] ?? '') . ' ' . ($eDate));
-                            if ($startEduDisp && empty($endEduDisp) && !empty($sDate)) {
-                                $endEduDisp = 'Present';
-                            }
                         @endphp
                         <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/80 space-y-2">
                             <span class="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
-                                {{ !empty($eItem['degree']) ? $eItem['degree'] : ($eItem['field'] ?? 'Education') }}
+                                {{ !empty($eItem['degree']) ? $eItem['degree'] : ($eItem['field'] ?? 'Qualification not provided') }}
                             </span>
-                            <h4 class="font-black text-slate-900 text-sm">{{ $eItem['institution'] ?? 'Academic Institution' }}</h4>
-                            @if($startEduDisp || $endEduDisp)
-                                <span class="text-[11px] text-slate-500 font-medium block">📅 {{ $startEduDisp }} {{ $endEduDisp ? '- ' . $endEduDisp : '' }}</span>
-                            @endif
+                            <h4 class="font-black text-slate-900 text-sm">{{ $eItem['institution'] ?? 'Institution not provided' }}</h4>
+                            <span class="text-[11px] text-slate-500 font-medium block">📅 {{ $startEduDisp ?: 'Start date not provided' }} - {{ $endEduDisp ?: 'End date not provided' }}</span>
 
                             @if(!empty($eItem['document']))
                                 <div class="pt-2 border-t border-amber-200/80 flex items-center justify-between flex-wrap gap-2">
@@ -490,6 +550,8 @@
                                         <span>🎓</span> View Certificate / Degree Proof ↗
                                     </a>
                                 </div>
+                            @else
+                                <div class="pt-2 border-t border-amber-200/80 text-[11px] text-slate-400 italic">No certificate document uploaded.</div>
                             @endif
                         </div>
                     @endforeach
@@ -546,8 +608,8 @@
                             </div>
 
                             <div>
-                                <h4 class="font-black text-slate-900 text-sm m-0">{{ $rItem['name'] ?? 'Supervisor' }}</h4>
-                                <p class="text-slate-600 font-semibold m-0 text-xs">{{ $rItem['organization'] ?? 'Company' }} @if(!empty($rItem['relationship'])) • {{ $rItem['relationship'] }} @endif</p>
+                                <h4 class="font-black text-slate-900 text-sm m-0">{{ $rItem['name'] ?? 'Name not provided' }}</h4>
+                                <p class="text-slate-600 font-semibold m-0 text-xs">{{ $rItem['organization'] ?? 'Organization not provided' }} @if(!empty($rItem['relationship'])) • {{ $rItem['relationship'] }} @else • Relationship not provided @endif</p>
                                 @if(!empty($rItem['period']) || !empty($rItem['crew_role']))
                                     <p class="text-[11px] text-slate-500 m-0 mt-0.5">
                                         @if(!empty($rItem['crew_role'])) Role: <strong class="text-slate-700">{{ $rItem['crew_role'] }}</strong> @endif
@@ -653,30 +715,68 @@
                 Service Rates & Package Terms
             </h3>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center text-xs">
+            @php
+                $profCurr = strtoupper($professional->currency ?? '');
+                $displayCurrency = $profCurr ?: 'Not provided';
+            @endphp
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 text-center text-xs">
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Hourly Rate</span>
                     <span class="font-black text-slate-900 text-base">
-                        {{ $professional->hourly_rate ? ($professional->currency ?: 'KES') . ' ' . number_format($professional->hourly_rate) : 'N/A' }}
+                        {{ $professional->hourly_rate !== null ? ($displayCurrency . ' ' . number_format($professional->hourly_rate)) : 'Not provided' }}
+                    </span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Half Day Rate</span>
+                    <span class="font-black text-slate-900 text-base">
+                        {{ $professional->half_day_rate !== null ? ($displayCurrency . ' ' . number_format($professional->half_day_rate)) : 'Not provided' }}
                     </span>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
                     <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Full Day Rate</span>
                     <span class="font-black text-slate-900 text-base">
-                        {{ $professional->currency ?: 'KES' }} {{ number_format($professional->one_day_rate ?? ($professional->full_day_rate ?? 5000)) }}
+                        {{ $professional->full_day_rate !== null || $professional->one_day_rate !== null ? ($displayCurrency . ' ' . number_format($professional->full_day_rate ?? $professional->one_day_rate)) : 'Not provided' }}
                     </span>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Rehearsal Option</span>
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Two Day Rate</span>
                     <span class="font-black text-slate-900 text-base">
-                        {{ $professional->rehearsal_option ? 'Available' : 'None' }}
+                        {{ $professional->two_day_rate !== null ? ($displayCurrency . ' ' . number_format($professional->two_day_rate)) : 'Not provided' }}
+                    </span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Working Hours Included</span>
+                    <span class="font-black text-slate-900 text-base">
+                        {{ $professional->working_hours ?: 'Not provided' }}
+                    </span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Rehearsal Terms / Rate</span>
+                    <span class="font-black text-slate-900 text-base">
+                        {{ $professional->rehearsal_option ?: 'Not provided' }}
+                        @if($professional->rehearsal_rate !== null)
+                            · {{ $displayCurrency }} {{ number_format($professional->rehearsal_rate) }}
+                        @endif
                     </span>
                 </div>
                 <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
                     <span class="text-[10px] font-extrabold text-emerald-800 uppercase block mb-0.5">Multi-Day Discount</span>
                     <span class="font-black text-emerald-950 text-base">
-                        {{ $professional->has_multi_day_discount ? ($professional->multi_day_discount_pct . '% Off') : 'None' }}
+                        {{ $professional->has_multi_day_discount ? ($professional->multi_day_discount_pct . '% Off') : 'Not offered' }}
                     </span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Minimum Discount Days</span>
+                    <span class="font-black text-slate-900 text-base">{{ $professional->multi_day_min_days ?: 'Not provided' }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Rate Type</span>
+                    <span class="font-black text-slate-900 text-base">{{ $professional->rate_type ?: 'Not provided' }}</span>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <span class="text-[10px] font-extrabold text-slate-400 uppercase block mb-0.5">Currency</span>
+                    <span class="font-black text-slate-900 text-base">{{ $displayCurrency }}</span>
                 </div>
             </div>
         </div>
@@ -687,27 +787,102 @@
                 Identity Verification Documents & Attachments
             </h3>
 
-            <div class="grid sm:grid-cols-3 gap-4">
-                @foreach([
-                    ['Profile Headshot', $professional->profile_photo],
-                    ['Resume / CV Document', $professional->resume],
-                    ['Government ID / Passport', $professional->government_id],
-                ] as $doc)
-                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
-                        <span class="block text-xs font-bold text-slate-700">{{ $doc[0] }}</span>
-                        @if($doc[1])
-                            @php
-                                $url = get_storage_url($doc[1]);
-                            @endphp
-                            <a href="{{ $url }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-400 font-extrabold text-xs shadow-xs hover:bg-slate-800 transition-all text-decoration-none">
-                                <span>📄 View Document</span>
+            @php
+                // Extract education documents
+                $eduDocs = [];
+                if (is_array($professional->education)) {
+                    foreach ($professional->education as $edu) {
+                        if (is_string($edu)) $edu = json_decode($edu, true);
+                        if (!empty($edu['document'])) {
+                            $eduDocs[] = [
+                                'title' => $edu['degree'] ?? ($edu['institution'] ?? 'Degree / Diploma Certificate'),
+                                'file' => $edu['document']
+                            ];
+                        }
+                    }
+                }
+                // Extract Awards & Certifications documents
+                $awardDocs = [];
+                if (!empty($professional->certifications_document)) {
+                    $awardDocs[] = ['title' => 'Certification Proof', 'file' => $professional->certifications_document];
+                }
+                if (!empty($professional->awards_document)) {
+                    $awardDocs[] = ['title' => 'Award Proof', 'file' => $professional->awards_document];
+                }
+            @endphp
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Card 1: Education Documents -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                    <span class="block text-xs font-bold text-slate-700">Education Documents</span>
+                    @if(count($eduDocs))
+                        @foreach($eduDocs as $eduDoc)
+                            <a href="{{ get_storage_url($eduDoc['file']) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-400 font-extrabold text-xs shadow-xs hover:bg-slate-800 transition-all text-decoration-none">
+                                <span>🎓 {{ $eduDoc['title'] }} ↗</span>
                             </a>
-                        @else
-                            <span class="text-xs text-slate-400 font-medium italic block">Not Uploaded</span>
-                        @endif
-                    </div>
-                @endforeach
+                        @endforeach
+                    @else
+                        <span class="text-xs text-slate-400 font-medium italic block">Not Uploaded</span>
+                    @endif
+                </div>
+
+                <!-- Card 2: Awards & Certifications -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                    <span class="block text-xs font-bold text-slate-700">Awards & Certifications</span>
+                    @if(count($awardDocs))
+                        @foreach($awardDocs as $awardDoc)
+                            <a href="{{ get_storage_url($awardDoc['file']) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-400 font-extrabold text-xs shadow-xs hover:bg-slate-800 transition-all text-decoration-none">
+                                <span>🏆 {{ $awardDoc['title'] }} ↗</span>
+                            </a>
+                        @endforeach
+                    @else
+                        <span class="text-xs text-slate-400 font-medium italic block">Not Uploaded</span>
+                    @endif
+                </div>
+
+                <!-- Card 3: Resume -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                    <span class="block text-xs font-bold text-slate-700">CV / Resume</span>
+                    @if($professional->resume)
+                        <a href="{{ get_storage_url($professional->resume) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-400 font-extrabold text-xs shadow-xs hover:bg-slate-800 transition-all text-decoration-none">
+                            <span>📄 View Resume ↗</span>
+                        </a>
+                    @else
+                        <span class="text-xs text-slate-400 font-medium italic block">Not Uploaded</span>
+                    @endif
+                </div>
+
+                <!-- Card 4: Government ID / Passport -->
+                <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                    <span class="block text-xs font-bold text-slate-700">Government ID / Passport</span>
+                    @if($professional->government_id)
+                        <a href="{{ get_storage_url($professional->government_id) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-amber-400 font-extrabold text-xs shadow-xs hover:bg-slate-800 transition-all text-decoration-none">
+                            <span>🪪 View Document</span>
+                        </a>
+                    @else
+                        <span class="text-xs text-slate-400 font-medium italic block">Not Uploaded</span>
+                    @endif
+                </div>
             </div>
+
+            @if($professional->cover_photo)
+                @php
+                    $isCoverGradient = str_starts_with($professional->cover_photo, 'linear-gradient');
+                    $coverPhotoUrl = $isCoverGradient ? null : get_storage_url($professional->cover_photo);
+                @endphp
+                <div class="space-y-2 pt-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Crew Cover Photo / Theme</span>
+                    @if($isCoverGradient)
+                        <div class="h-36 rounded-2xl border border-slate-200" style="background: {{ $professional->cover_photo }};"></div>
+                    @else
+                        <a href="{{ $coverPhotoUrl }}" target="_blank" class="block h-36 rounded-2xl overflow-hidden border border-slate-200">
+                            <img src="{{ $coverPhotoUrl }}" alt="Crew cover photo" class="w-full h-full object-cover">
+                        </a>
+                    @endif
+                </div>
+            @else
+                <div class="text-xs text-slate-400 italic">No cover photo or theme provided.</div>
+            @endif
 
             <!-- Gallery Portfolio Photos Grid -->
             @php
@@ -726,7 +901,92 @@
                         @endforeach
                     </div>
                 </div>
+            @else
+                <div class="text-xs text-slate-400 italic">No portfolio photos uploaded.</div>
             @endif
+        </div>
+
+        <div class="space-y-4 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                Uniform &amp; Fit Details
+            </h3>
+            @php
+                $uniformDetails = is_array($professional->uniform)
+                    ? $professional->uniform
+                    : (json_decode($professional->uniform ?? '[]', true) ?: []);
+                $uniformLabels = [
+                    'gender' => 'Gender',
+                    'height_desc' => 'Height',
+                    'build_desc' => 'Build',
+                    'complexion' => 'Complexion',
+                    'size_system' => 'Size system',
+                    'wear_type' => 'Type of wear',
+                    'size' => 'Standard size',
+                    'measurements_unit' => 'Measurement unit',
+                    'waist' => 'Waist',
+                    'length' => 'Length / inseam',
+                    'chest' => 'Chest / bust',
+                    'hips' => 'Hips',
+                    'shoe_size' => 'Shoe size',
+                    'heels_comfort' => 'Comfortable wearing heels',
+                    'shoe_removal' => 'Shoe removal preference',
+                    'standing_duration' => 'Standing duration',
+                ];
+            @endphp
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                @foreach($uniformLabels as $key => $label)
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <span class="text-[10px] font-extrabold uppercase text-slate-400 block mb-0.5">{{ $label }}</span>
+                        <span class="font-bold text-slate-800">
+                            {{ array_key_exists($key, $uniformDetails) && $uniformDetails[$key] !== null && $uniformDetails[$key] !== '' ? $uniformDetails[$key] : 'Not provided' }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="space-y-4 pt-4 border-t border-slate-100">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
+                MyJourney Career Blogs
+            </h3>
+            @php
+                $journeyBlogs = is_array($professional->journey_blogs)
+                    ? $professional->journey_blogs
+                    : (json_decode($professional->journey_blogs ?? '[]', true) ?: []);
+            @endphp
+            @forelse($journeyBlogs as $blog)
+                @php
+                    $blog = is_string($blog) ? json_decode($blog, true) : $blog;
+                    $blogImage = is_array($blog) ? ($blog['image'] ?? '') : '';
+                    $blogImageUrl = $blogImage && (str_starts_with($blogImage, 'http://') || str_starts_with($blogImage, 'https://') || str_starts_with($blogImage, 'data:image/'))
+                        ? $blogImage
+                        : ($blogImage ? get_storage_url($blogImage) : null);
+                @endphp
+                @if(is_array($blog))
+                    <article class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">{{ $blog['tag'] ?? 'Tag not provided' }}</span>
+                                <h4 class="text-sm font-black text-slate-900">{{ $blog['title'] ?? 'Title not provided' }}</h4>
+                            </div>
+                            <span class="text-[10px] font-bold text-slate-500">{{ $blog['date'] ?? 'Date not provided' }}</span>
+                        </div>
+                        @if($blogImageUrl)
+                            <a href="{{ $blogImageUrl }}" target="_blank" class="block max-w-sm h-40 rounded-xl overflow-hidden border border-slate-200">
+                                <img src="{{ $blogImageUrl }}" alt="{{ $blog['title'] ?? 'Career story image' }}" class="w-full h-full object-cover">
+                            </a>
+                        @else
+                            <p class="text-[11px] text-slate-400 italic m-0">No story photo provided.</p>
+                        @endif
+                        <p class="text-xs text-slate-700 whitespace-pre-line m-0">{{ $blog['excerpt'] ?? 'No excerpt provided.' }}</p>
+                        <p class="text-xs text-slate-700 whitespace-pre-line m-0">{{ $blog['story'] ?? 'No story text provided.' }}</p>
+                    </article>
+                @endif
+            @empty
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-400 italic text-center">
+                    No career stories provided.
+                </div>
+            @endforelse
         </div>
 
         <!-- Section 8: Admin Status Update Bar -->

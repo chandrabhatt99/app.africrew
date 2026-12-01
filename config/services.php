@@ -38,13 +38,41 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
-        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://localhost:8000') . '/auth/google/callback'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'https://africrew-crm.databrainit.com') . '/auth/google/callback'),
+        'guzzle' => [
+            'verify' => true,
+            'timeout' => 15,
+        ],
+    ],
+
+    'linkedin' => [
+        'client_id' => env('LINKEDIN_CLIENT_ID'),
+        'client_secret' => env('LINKEDIN_CLIENT_SECRET'),
+        'redirect' => env('LINKEDIN_REDIRECT_URI', env('APP_URL', 'https://africrew-crm.databrainit.com') . '/auth/linkedin/callback'),
+        'guzzle' => [
+            'verify' => true,
+            'timeout' => 15,
+        ],
+    ],
+
+    'linkedin-openid' => [
+        'client_id' => env('LINKEDIN_CLIENT_ID'),
+        'client_secret' => env('LINKEDIN_CLIENT_SECRET'),
+        'redirect' => env('LINKEDIN_REDIRECT_URI', env('APP_URL', 'https://africrew-crm.databrainit.com') . '/auth/linkedin/callback'),
+        'guzzle' => [
+            'verify' => true,
+            'timeout' => 15,
+        ],
     ],
 
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID', env('FACEBOOK_APP_ID')),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET', env('FACEBOOK_APP_SECRET')),
-        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL', 'http://localhost:8000') . '/auth/facebook/callback'),
+        'redirect' => env('FACEBOOK_REDIRECT_URI', env('APP_URL', 'https://africrew-crm.databrainit.com') . '/auth/facebook/callback'),
+        'guzzle' => [
+            'verify' => true,
+            'timeout' => 15,
+        ],
     ],
 
 ];

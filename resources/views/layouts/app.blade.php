@@ -99,57 +99,83 @@
     <!-- Bootstrap 5 Bundle JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Global Theme & SweetAlert JS Handler -->
+    <!-- Global Theme & SweetAlert JS Handler (Top-Right Toasts) -->
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             localStorage.removeItem('africrew_theme');
             document.body.classList.remove('dark', 'bg-slate-950', 'text-white');
             document.body.classList.add('bg-slate-50', 'text-slate-900');
 
+            const Toast = Swal.mixin({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 4000,
+                timerProgressBar: true,
+                didOpen: (toast) => {
+                    toast.addEventListener('mouseenter', Swal.stopTimer);
+                    toast.addEventListener('mouseleave', Swal.resumeTimer);
+                }
+            });
+
             @if(session('success'))
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Success!',
-                    text: "{{ session('success') }}",
-                    confirmButtonColor: '#F59E0B',
-                    timer: 4000,
-                    timerProgressBar: true
-                });
+                @php
+                    $isLoginSuccess = str_contains(strtolower(session('success')), 'log') || str_contains(strtolower(session('success')), 'welcome');
+                @endphp
+                @if($isLoginSuccess)
+                    Toast.fire({
+                        icon: 'success',
+                        title: '👋 {{ session('success') }}',
+                        background: '#ffffff',
+                        color: '#0f172a',
+                        iconColor: '#ec4899',
+                        customClass: {
+                            popup: 'border-2 border-pink-400 shadow-xl rounded-2xl'
+                        }
+                    });
+                @else
+                    Toast.fire({
+                        icon: 'success',
+                        title: "{{ session('success') }}",
+                        background: '#ffffff',
+                        iconColor: '#10b981'
+                    });
+                @endif
             @endif
 
             @if(session('error'))
-                Swal.fire({
+                Toast.fire({
                     icon: 'error',
-                    title: 'Notice',
-                    text: "{{ session('error') }}",
-                    confirmButtonColor: '#F59E0B'
+                    title: "{{ session('error') }}",
+                    background: '#ffffff',
+                    iconColor: '#ef4444'
                 });
             @endif
 
             @if(session('warning'))
-                Swal.fire({
+                Toast.fire({
                     icon: 'warning',
-                    title: 'Attention',
-                    text: "{{ session('warning') }}",
-                    confirmButtonColor: '#F59E0B'
+                    title: "{{ session('warning') }}",
+                    background: '#ffffff',
+                    iconColor: '#f59e0b'
                 });
             @endif
 
             @if(session('info'))
-                Swal.fire({
+                Toast.fire({
                     icon: 'info',
-                    title: 'Information',
-                    text: "{{ session('info') }}",
-                    confirmButtonColor: '#F59E0B'
+                    title: "{{ session('info') }}",
+                    background: '#ffffff',
+                    iconColor: '#3b82f6'
                 });
             @endif
 
             @if(isset($errors) && $errors->any())
-                Swal.fire({
+                Toast.fire({
                     icon: 'error',
                     title: 'Please check your inputs',
                     html: '<ul class="text-left text-xs text-rose-600 font-semibold space-y-1">@foreach($errors->all() as $err)<li>• {{ addslashes($err) }}</li>@endforeach</ul>',
-                    confirmButtonColor: '#F59E0B'
+                    timer: 6000
                 });
             @endif
         });

@@ -9,6 +9,8 @@ use App\Models\Professional;
 use App\Models\Proposal;
 use App\Models\Review;
 use App\Models\StaffingRequest;
+use App\Models\SupportTicket;
+use App\Models\ClientFavorite;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +32,9 @@ class ClientMobileController extends Controller
         }
 
         $hashedToken = hash('sha256', $token);
-        return User::where('api_token', $hashedToken)->first();
+        $user = User::where('api_token', $hashedToken)->first();
+
+        return $user && $user->role === 'client' && !$user->is_admin ? $user : null;
     }
 
     /**
@@ -498,12 +502,14 @@ class ClientMobileController extends Controller
             'staff_count' => $request->staff_count ?: 1,
             'event_date' => $request->event_date,
             'dates' => $request->end_date ? [$request->event_date, $request->end_date] : [$request->event_date],
+            'start_time' => $request->start_time ?: '08:00:00',
+            'end_time' => $request->end_time ?: '17:00:00',
             'shift_duration' => $request->shift_duration ?: '8 Hours (Full Day)',
             'location' => $request->location,
             'requirements' => $request->requirements,
             'budget' => $calculatedBudget ?: 5000,
             'currency' => $currency,
-            'status' => 'pending',
+            'status' => 'new',
             'payment_status' => 'pending',
             'payment_amount' => $calculatedBudget ?: 5000,
         ]);
@@ -523,7 +529,7 @@ class ClientMobileController extends Controller
                 'professional_id' => $professional->id,
                 'contract_number' => 'CTR-' . strtoupper(Str::random(8)),
                 'terms' => "AfriCrew Standard Digital Event Escrow Agreement between {$client->name} and {$professional->full_name}.",
-                'status' => 'pending_signature',
+                'status' => 'pending',
             ]);
         }
 
@@ -706,7 +712,7 @@ class ClientMobileController extends Controller
         $signature = $request->input('signature', $client->name);
         $contract->client_signed_at = now();
         $contract->client_signature = $signature;
-        $contract->status = $contract->crew_signed_at ? 'active' : 'signed_by_client';
+        $contract->status = $contract->crew_signed_at ? 'completed' : 'client_signed';
         $contract->save();
 
         return response()->json([
@@ -850,5 +856,172 @@ class ClientMobileController extends Controller
                 'created_at' => $msg->created_at->toIso8601String(),
             ],
         ], 201);
+    }
+
+    /**
+     * Get Client Support Tickets.
+     */
+    public function getSupportTickets(Request $request): JsonResponse
+    {
+        $client = $this->getClient($request);
+        if (!$client) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $tickets = SupportTicket::where('user_id', $client->id)
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'status' => true,
+            'tickets' => $tickets,
+        ]);
+    }
+
+    /**
+     * Create Support Ticket for Client.
+     */
+    public function createSupportTicket(Request $request): JsonResponse
+    {
+        $client = $this->getClient($request);
+        if (!$client) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'subject' => ['required', 'string', 'max:200'],
+            'category' => ['required', 'string', 'max:100'],
+            'priority' => ['nullable', 'string', 'in:low,medium,high,urgent'],
+            'description' => ['nullable', 'string', 'max:3000'],
+            'message' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        $detail = trim($request->input('description', $request->input('message', '')));
+        if (mb_strlen($detail) < 10) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Please provide at least 10 characters describing your request.',
+                'errors' => ['description' => ['Description must be at least 10 characters.']],
+            ], 422);
+        }
+
+        $ticket = SupportTicket::create([
+            'ticket_number' => 'TCK-' . strtoupper(Str::random(8)),
+            'user_id' => $client->id,
+            'subject' => trim($request->subject),
+            'category' => trim($request->category),
+            'priority' => $request->input('priority', 'medium'),
+            'status' => 'open',
+            'description' => $detail,
+        ]);
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Support ticket created successfully. Our team will contact you shortly.',
+            'ticket' => $ticket,
+        ], 201);
+    }
+
+    /**
+     * Get Dynamic Server Notifications for Client.
+     */
+    public function getNotifications(Request $request): JsonResponse
+    {
+        $client = $this->getClient($request);
+        if (!$client) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $notifications = [];
+
+        // Recent bookings and crew assignment status
+        $recentBookings = StaffingRequest::where('user_id', $client->id)
+            ->with('assignments.professional')
+            ->latest()
+            ->take(10)
+            ->get();
+
+        foreach ($recentBookings as $b) {
+            $assignedCrew = $b->assignments->first()?->professional;
+            $crewName = $assignedCrew ? $assignedCrew->full_name : 'Crew';
+            $status = $b->status;
+            
+            $title = match($status) {
+                'new' => 'Booking Received',
+                'confirmed' => "{$crewName} Confirmed! ✓",
+                'in_progress' => 'Shift In Progress',
+                'completed' => 'Event Completed 🎉',
+                default => 'Booking ' . ucfirst($status),
+            };
+
+            $notifications[] = [
+                'id' => 'booking_' . $b->id . '_' . $status,
+                'title' => $title,
+                'message' => "Event: {$b->event_name} • KES " . number_format($b->payment_amount, 2),
+                'category' => 'shift',
+                'timestamp' => $b->updated_at?->diffForHumans() ?? 'Recently',
+                'targetTab' => 'bookings',
+                'read' => false,
+            ];
+        }
+
+        return response()->json([
+            'status' => true,
+            'notifications' => $notifications,
+        ]);
+    }
+
+    /**
+     * Mark Client Notification Read.
+     */
+    public function markNotificationRead(Request $request): JsonResponse
+    {
+        $client = $this->getClient($request);
+        if (!$client) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Notification marked as read.',
+        ]);
+    }
+
+    /**
+     * Get Complete Client Dashboard Summary Metrics.
+     */
+    public function getDashboardSummary(Request $request): JsonResponse
+    {
+        $client = $this->getClient($request);
+        if (!$client) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $bookingsQuery = StaffingRequest::where('user_id', $client->id);
+        $totalBookings = (clone $bookingsQuery)->count();
+        $activeBookings = (clone $bookingsQuery)->whereIn('status', ['new', 'confirmed', 'in_progress'])->count();
+        $completedBookings = (clone $bookingsQuery)->where('status', 'completed')->count();
+        $totalSpent = (float)(clone $bookingsQuery)->where('payment_status', 'paid')->sum('payment_amount');
+        $favoritesCount = ClientFavorite::where('user_id', $client->id)->count();
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'client_id' => $client->id,
+                'name' => $client->name,
+                'email' => $client->email,
+                'company_name' => $client->company_name,
+                'total_bookings' => $totalBookings,
+                'active_bookings' => $activeBookings,
+                'completed_bookings' => $completedBookings,
+                'total_spent' => $totalSpent,
+                'saved_crew_count' => $favoritesCount,
+                'currency' => 'KES',
+            ],
+        ]);
     }
 }

@@ -317,13 +317,9 @@
                         {{ $t->created_at ? $t->created_at->format('d M Y, h:i A') : 'N/A' }}
                     </td>
                     <td class="py-3.5 px-6 text-right">
-                        @if($t->status === 'pending')
-                            <button type="button" onclick="adminSimulateApprove('{{ $t->checkout_request_id }}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] transition-colors">
-                                Simulate Approval ⚡
-                            </button>
-                        @else
-                            <span class="text-slate-400 text-xs font-medium">✓ Logged</span>
-                        @endif
+                        <span class="text-slate-400 text-xs font-medium">
+                            {{ $t->status === 'pending' ? 'Awaiting provider' : '✓ Logged' }}
+                        </span>
                     </td>
                 </tr>
                 @empty
@@ -415,42 +411,5 @@ function openAdminMpesaTester() {
     });
 }
 
-function adminSimulateApprove(checkoutRequestId) {
-    Swal.fire({
-        title: 'Simulate M-Pesa Payment Approval',
-        text: 'This will simulate a successful Daraja callback, mark the transaction completed, and allocate escrow funds.',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonText: 'Simulate Approval',
-        confirmButtonColor: '#059669'
-    }).then(result => {
-        if (result.isConfirmed) {
-            fetch('/payments/mpesa/simulate-success', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({ checkout_request_id: checkoutRequestId })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Payment Confirmed!',
-                        text: `M-Pesa Receipt: ${data.receipt}`,
-                        confirmButtonColor: '#059669'
-                    }).then(() => {
-                        window.location.reload();
-                    });
-                } else {
-                    Swal.fire({ icon: 'error', title: 'Simulation Failed', text: data.message });
-                }
-            });
-        }
-    });
-}
 </script>
 @endsection

@@ -96,10 +96,10 @@ class ClientApiController extends Controller
             ], 401);
         }
 
-        if ($user->role === 'admin') {
+        if ($user->role !== 'client' || $user->is_admin) {
             return response()->json([
                 'status' => false,
-                'message' => 'Admin accounts must use the Admin Web Portal.',
+                'message' => 'This account cannot access the Client Mobile App.',
             ], 403);
         }
 
@@ -181,6 +181,8 @@ class ClientApiController extends Controller
         }
 
         $hashedToken = hash('sha256', $token);
-        return User::where('api_token', $hashedToken)->first();
+        $user = User::where('api_token', $hashedToken)->first();
+
+        return $user && $user->role === 'client' && !$user->is_admin ? $user : null;
     }
 }

@@ -77,6 +77,19 @@ class StaffAuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('professional_id', $professional->id);
 
+        // Ensure corresponding User account exists and is authenticated in Auth guard
+        $user = \App\Models\User::where('email', $professional->email)->first();
+        if (!$user) {
+            $user = \App\Models\User::create([
+                'name' => $professional->full_name,
+                'email' => $professional->email,
+                'password' => $professional->password ?? \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(16)),
+                'role' => 'professional',
+                'email_verified_at' => $professional->email_verified_at,
+            ]);
+        }
+        \Illuminate\Support\Facades\Auth::login($user);
+
         \App\Services\EmailNotificationService::sendLoginNotification(
             $professional->email,
             $professional->full_name,
@@ -85,7 +98,10 @@ class StaffAuthController extends Controller
             $request->userAgent()
         );
 
-        if ($professional->status === 'pending' || !$professional->is_onboarded) {
+        $completion = (int)($professional->completion_percentage ?? 0);
+        $isComplete = ($completion >= 60) || (bool)$professional->is_onboarded || !is_null($professional->submitted_for_review_at);
+
+        if (!$isComplete) {
             return redirect()->route('professional.profile')->with('info', 'Continue completing your crew profile. You can request review once it is at least 60% complete.');
         }
 
@@ -240,6 +256,7 @@ class StaffAuthController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        \Illuminate\Support\Facades\Auth::logout();
         $request->session()->forget('professional_id');
         $request->session()->invalidate();
         $request->session()->regenerateToken();

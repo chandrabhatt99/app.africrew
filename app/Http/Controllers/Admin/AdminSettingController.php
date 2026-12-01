@@ -12,11 +12,17 @@ class AdminSettingController extends Controller
 {
     public function index(): View
     {
+        $defaultCurrency = env('PAYSTACK_CURRENCY', 'KES');
+        $savedCurrency = SystemSetting::get('currency_symbol');
+        if (empty($savedCurrency) || $savedCurrency === '$') {
+            $savedCurrency = $defaultCurrency;
+        }
+
         $settings = [
             'platform_commission_percent' => SystemSetting::get('platform_commission_percent', '15'),
-            'currency_symbol' => SystemSetting::get('currency_symbol', '$'),
+            'currency_symbol' => $savedCurrency,
             'support_email' => SystemSetting::get('support_email', 'ops@africrew.com'),
-            'minimum_withdrawal_amount' => SystemSetting::get('minimum_withdrawal_amount', '20'),
+            'minimum_withdrawal_amount' => SystemSetting::get('minimum_withdrawal_amount', '500'),
             'auto_approve_crew' => SystemSetting::get('auto_approve_crew', '0'),
         ];
 

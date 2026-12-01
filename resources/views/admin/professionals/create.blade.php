@@ -77,8 +77,8 @@
             </div>
 
             @include('partials.input', ['name'=>'experience_years','label'=>'Years of Experience','type'=>'number','required'=>true])
-            @include('partials.input', ['name'=>'hourly_rate','label'=>'Hourly Rate ($)','type'=>'number'])
-            @include('partials.input', ['name'=>'full_day_rate','label'=>'Full-Day Rate ($)','type'=>'number'])
+            @include('partials.input', ['name'=>'hourly_rate','label'=>'Hourly Rate (KES)','type'=>'number'])
+            @include('partials.input', ['name'=>'full_day_rate','label'=>'Full-Day Rate (KES)','type'=>'number'])
 
             <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-2">

@@ -197,19 +197,36 @@
             <span>Labour Charges & Rates</span>
         </h2>
 
-        <div class="grid sm:grid-cols-3 gap-6">
+        <div class="grid sm:grid-cols-4 gap-6">
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Hourly Rate ($ / KES)</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Billing Currency</label>
+                @php
+                    $currVal = strtoupper(old('currency', $professional->currency ?? ''));
+                    if (empty($currVal) || ($currVal === 'USD' && (empty($professional->country) || strtolower($professional->country) === 'kenya'))) {
+                        $currVal = 'KES';
+                    }
+                @endphp
+                <select name="currency" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:border-amber-500">
+                    <option value="KES" @selected($currVal === 'KES')>KES (Kenyan Shilling)</option>
+                    <option value="USD" @selected($currVal === 'USD')>USD (US Dollar)</option>
+                    <option value="UGX" @selected($currVal === 'UGX')>UGX (Uganda Shilling)</option>
+                    <option value="TZS" @selected($currVal === 'TZS')>TZS (Tanzanian Shilling)</option>
+                    <option value="RWF" @selected($currVal === 'RWF')>RWF (Rwandan Franc)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Hourly Rate</label>
                 <input type="number" step="0.01" name="hourly_rate" value="{{ old('hourly_rate', $professional->hourly_rate) }}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:border-amber-500">
             </div>
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">1 Day Event Rate (KES)</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">1 Day Event Rate</label>
                 <input type="number" step="0.01" name="one_day_rate" value="{{ old('one_day_rate', $professional->one_day_rate) }}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:border-amber-500">
             </div>
 
             <div>
-                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">2 Day Package Rate (KES)</label>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">2 Day Package Rate</label>
                 <input type="number" step="0.01" name="two_day_rate" value="{{ old('two_day_rate', $professional->two_day_rate) }}" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-sm font-bold focus:outline-none focus:border-amber-500">
             </div>
         </div>

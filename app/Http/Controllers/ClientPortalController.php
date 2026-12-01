@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\StaffingRequest;
 use App\Models\User;
 use App\Services\EmailNotificationService;
+use App\Services\SmsNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,6 +23,11 @@ class ClientPortalController extends Controller
         $user = Auth::user();
         if (!$user) {
             return redirect()->route('client.login');
+        }
+
+        // Redirect crew members away from client dashboard to their own operations dashboard
+        if ($user->role === 'professional' && !$user->isAdmin()) {
+            return redirect()->route('professional.dashboard')->with('info', 'You are logged in as a Crew Member.');
         }
 
         $requests = StaffingRequest::where('user_id', $user->id)
@@ -53,10 +59,13 @@ class ClientPortalController extends Controller
         return back()->with('success', $message);
     }
 
-    public function showLogin(): View
+    public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('client.dashboard');
+            $user = Auth::user();
+            if ($user->role === 'client') {
+                return redirect()->route('client.dashboard');
+            }
         }
         return view('client.login');
     }
@@ -69,8 +78,22 @@ class ClientPortalController extends Controller
         ]);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
             $user = Auth::user();
+
+            // Guard against crew members logging into client portal
+            if ($user->role === 'professional' && !$user->isAdmin()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'This account is registered as a Crew Member. Please use the Crew Login portal to sign in.',
+                ])->onlyInput('email');
+            }
+
+            // Clean residual crew session state
+            $request->session()->forget('professional_id');
+            $request->session()->regenerate();
 
             EmailNotificationService::sendLoginNotification(
                 $user->email,
@@ -80,7 +103,7 @@ class ClientPortalController extends Controller
                 $request->userAgent()
             );
 
-            return redirect()->intended(route('client.dashboard'));
+            return redirect()->route('client.dashboard')->with('success', "Welcome back, {$user->name}!");
         }
 
         return back()->withErrors([
@@ -90,7 +113,7 @@ class ClientPortalController extends Controller
 
     public function showRegister(): View|RedirectResponse
     {
-        if (Auth::check()) {
+        if (Auth::check() && Auth::user()->role === 'client') {
             return redirect()->route('client.dashboard');
         }
         return view('client.register');
@@ -98,37 +121,46 @@ class ClientPortalController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
-        $phoneUtil = PhoneNumberUtil::getInstance();
+        $hasLibPhone = class_exists(\libphonenumber\PhoneNumberUtil::class);
+        $phoneUtil = $hasLibPhone ? \libphonenumber\PhoneNumberUtil::getInstance() : null;
+
+        $countryRule = ['required', 'string', 'size:2'];
+        if ($phoneUtil) {
+            $countryRule[] = Rule::in($phoneUtil->getSupportedRegions());
+        } else {
+            $countryRule[] = 'regex:/^[A-Z]{2}$/i';
+        }
+
+        $phoneRules = [
+            'required',
+            'string',
+            'max:20',
+            'regex:/^\+[1-9]\d{6,14}$/',
+        ];
+
+        if ($phoneUtil) {
+            $phoneRules[] = function (string $attribute, mixed $value, \Closure $fail) use ($phoneUtil, $request): void {
+                if (!is_string($value)) {
+                    $fail('Enter a valid phone number for the selected country.');
+                    return;
+                }
+
+                try {
+                    $number = $phoneUtil->parse($value);
+                    if (!$phoneUtil->isValidNumberForRegion($number, strtoupper($request->input('phone_country_iso2', '')))) {
+                        $fail('Enter a valid phone number for the selected country.');
+                    }
+                } catch (\Throwable) {
+                    $fail('Enter a valid phone number for the selected country.');
+                }
+            };
+        }
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'phone_country_iso2' => ['required', 'string', 'size:2', Rule::in($phoneUtil->getSupportedRegions())],
-            'phone' => [
-                'required',
-                'string',
-                'max:16',
-                'regex:/^\+[1-9]\d{6,14}$/',
-                function (string $attribute, mixed $value, \Closure $fail) use ($phoneUtil, $request): void {
-                    if (!is_string($value)) {
-                        $fail('Enter a valid phone number for the selected country.');
-
-                        return;
-                    }
-
-                    try {
-                        $number = $phoneUtil->parse($value);
-                    } catch (NumberParseException) {
-                        $fail('Enter a valid phone number for the selected country.');
-
-                        return;
-                    }
-
-                    if (!$phoneUtil->isValidNumberForRegion($number, strtoupper($request->input('phone_country_iso2', '')))) {
-                        $fail('Enter a valid phone number for the selected country.');
-                    }
-                },
-            ],
+            'phone_country_iso2' => $countryRule,
+            'phone' => $phoneRules,
             'company_name' => ['nullable', 'string', 'max:255'],
             'password' => ['required', 'string', Password::min(8)->mixedCase()->numbers()->symbols(), 'confirmed'],
         ]);
@@ -142,7 +174,11 @@ class ClientPortalController extends Controller
             'role' => 'client',
         ]);
 
+        $request->session()->forget('professional_id');
+        $request->session()->regenerate();
+
         EmailNotificationService::sendClientWelcome($user);
+        SmsNotificationService::sendClientRegistrationWelcome($user);
 
         Auth::login($user);
 
@@ -159,6 +195,10 @@ class ClientPortalController extends Controller
         // Verify authorization
         if ($staffingRequest->user_id !== $user->id && $staffingRequest->email !== $user->email) {
             return back()->withErrors(['error' => 'Unauthorized action for this booking.']);
+        }
+
+        if ($staffingRequest->status === 'completed' || $staffingRequest->status === 'cancelled') {
+            return back()->withErrors(['error' => 'Completed or cancelled bookings cannot be rescheduled.']);
         }
 
         if ($staffingRequest->status === 'completed') {
@@ -186,6 +226,10 @@ class ClientPortalController extends Controller
         // Verify authorization
         if ($staffingRequest->user_id !== $user->id && $staffingRequest->email !== $user->email) {
             return back()->withErrors(['error' => 'Unauthorized action for this booking.']);
+        }
+
+        if ($staffingRequest->status === 'completed' || $staffingRequest->status === 'cancelled') {
+            return back()->withErrors(['error' => 'Completed or cancelled bookings cannot be rescheduled.']);
         }
 
         $data = $request->validate([
@@ -234,8 +278,9 @@ class ClientPortalController extends Controller
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
+        $request->session()->forget('professional_id');
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect()->route('home');
+        return redirect()->route('home')->with('success', 'You have been signed out of the Client Portal.');
     }
 }

@@ -16,11 +16,28 @@ use Laravel\Socialite\Facades\Socialite;
 class SocialAuthController extends Controller
 {
     /**
+     * Resolve the callback URL dynamically based on the current request domain and environment.
+     */
+    protected function getCallbackUrl(string $provider, Request $request): string
+    {
+        $host = $request->getHttpHost();
+        $isHttps = $request->isSecure()
+            || strtolower((string) $request->header('X-Forwarded-Proto')) === 'https'
+            || str_contains($host, 'databrainit.com')
+            || str_contains($host, 'africrew.com')
+            || !app()->isLocal();
+
+        $scheme = $isHttps ? 'https' : $request->getScheme();
+
+        return "{$scheme}://{$host}/auth/{$provider}/callback";
+    }
+
+    /**
      * Redirect the user to the OAuth Provider authentication page.
      */
     public function redirect(string $provider, Request $request): RedirectResponse
     {
-        if (!in_array($provider, ['google', 'facebook'])) {
+        if (!in_array($provider, ['google', 'linkedin', 'facebook'])) {
             return redirect()->route('home')->with('error', 'Unsupported authentication provider.');
         }
 
@@ -38,30 +55,43 @@ class SocialAuthController extends Controller
         if (empty($clientId) || empty($clientSecret)) {
             Log::error("{$provider} social sign-in is unavailable because its OAuth credentials are not configured.");
 
-            return back()->with('error', ucfirst($provider) . ' sign-in is not configured. Please use email and password or contact support.');
+            $providerName = ($provider === 'linkedin') ? 'LinkedIn' : ucfirst($provider);
+            return back()->with('error', "{$providerName} sign-in is not configured. Please use email and password or contact support.");
         }
+
+        $callbackUrl = $this->getCallbackUrl($provider, $request);
 
         try {
             if ($provider === 'google') {
                 return Socialite::driver('google')
+                    ->redirectUrl($callbackUrl)
                     ->with(['prompt' => 'select_account'])
+                    ->redirect();
+            }
+
+            if ($provider === 'linkedin') {
+                return Socialite::driver('linkedin-openid')
+                    ->redirectUrl($callbackUrl)
+                    ->scopes(['openid', 'profile', 'email'])
                     ->redirect();
             }
 
             if ($provider === 'facebook') {
                 return Socialite::driver('facebook')
+                    ->redirectUrl($callbackUrl)
                     ->scopes(['email', 'public_profile'])
                     ->redirect();
             }
 
-            return Socialite::driver($provider)->redirect();
+            return Socialite::driver($provider)->redirectUrl($callbackUrl)->redirect();
         } catch (\Throwable $e) {
             Log::error("Unable to start {$provider} social sign-in.", [
                 'exception' => $e::class,
                 'message' => $e->getMessage(),
             ]);
 
-            return back()->with('error', ucfirst($provider) . ' sign-in could not be started. Please try again or use email and password.');
+            $providerName = ($provider === 'linkedin') ? 'LinkedIn' : ucfirst($provider);
+            return back()->with('error', "{$providerName} sign-in could not be started. Please try again or use email and password.");
         }
     }
 
@@ -70,7 +100,7 @@ class SocialAuthController extends Controller
      */
     public function callback(string $provider, Request $request): RedirectResponse
     {
-        if (!in_array($provider, ['google', 'facebook'])) {
+        if (!in_array($provider, ['google', 'linkedin', 'facebook'])) {
             return redirect()->route('home')->with('error', 'Unsupported authentication provider.');
         }
 
@@ -92,17 +122,38 @@ class SocialAuthController extends Controller
                 'description' => $errorDesc,
             ]);
 
+            $providerName = ($provider === 'linkedin') ? 'LinkedIn' : ucfirst($provider);
             return redirect()->route($errorRoute)
-                ->with('error', ucfirst($provider) . ' sign-in was cancelled.');
+                ->with('error', "{$providerName} sign-in was cancelled.");
         }
+
+        $clientId = config("services.{$provider}.client_id");
+        $clientSecret = config("services.{$provider}.client_secret");
+
+        if (empty($clientId) || empty($clientSecret)) {
+            Log::error("{$provider} social sign-in is unavailable because its OAuth credentials are not configured.");
+
+            $providerName = ($provider === 'linkedin') ? 'LinkedIn' : ucfirst($provider);
+            return redirect()->route($errorRoute)
+                ->with('error', "{$providerName} sign-in is not configured. Please use email and password or contact support.");
+        }
+
+        $callbackUrl = $this->getCallbackUrl($provider, $request);
 
         try {
             if ($provider === 'facebook') {
                 $socialUser = Socialite::driver('facebook')
+                    ->redirectUrl($callbackUrl)
                     ->fields(['name', 'first_name', 'last_name', 'email', 'picture.width(400)'])
                     ->user();
+            } elseif ($provider === 'linkedin') {
+                $socialUser = Socialite::driver('linkedin-openid')
+                    ->redirectUrl($callbackUrl)
+                    ->user();
             } else {
-                $socialUser = Socialite::driver($provider)->user();
+                $socialUser = Socialite::driver($provider)
+                    ->redirectUrl($callbackUrl)
+                    ->user();
             }
         } catch (\Throwable $e) {
             Log::warning("Unable to complete {$provider} social sign-in.", [
@@ -110,8 +161,9 @@ class SocialAuthController extends Controller
                 'message' => $e->getMessage(),
             ]);
 
+            $providerName = ($provider === 'linkedin') ? 'LinkedIn' : ucfirst($provider);
             return redirect()->route($errorRoute)
-                ->with('error', 'Unable to authenticate with ' . ucfirst($provider) . '. Please try again or log in with email.');
+                ->with('error', "Unable to authenticate with {$providerName}: " . $e->getMessage());
         }
 
         $socialId = trim((string) $socialUser->getId());
@@ -141,7 +193,7 @@ class SocialAuthController extends Controller
             }
         }
 
-        return $this->authenticateSocialUser($provider, $socialUser, $type, $socialEmail, $socialName);
+        return $this->authenticateSocialUser($provider, $socialUser, $type, $socialEmail, $socialName, $request);
     }
 
     /**
@@ -152,7 +204,8 @@ class SocialAuthController extends Controller
         SocialiteUser $socialUser,
         string $type,
         ?string $emailOverride = null,
-        ?string $nameOverride = null
+        ?string $nameOverride = null,
+        ?Request $request = null
     ): RedirectResponse {
         $idColumn = $provider . '_id';
         $socialId = (string) $socialUser->getId();
@@ -297,6 +350,7 @@ class SocialAuthController extends Controller
             ]);
         }
 
+        session()->forget('professional_id');
         Auth::login($user, true);
 
         \App\Services\EmailNotificationService::sendLoginNotification(

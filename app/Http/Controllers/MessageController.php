@@ -14,6 +14,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MessageController extends Controller
@@ -32,7 +34,7 @@ class MessageController extends Controller
                     $user = User::create([
                         'name' => $prof->full_name,
                         'email' => $prof->email,
-                        'password' => $prof->password ?? bcrypt('password'),
+                        'password' => $prof->password ?? Hash::make(Str::random(64)),
                         'role' => 'professional',
                     ]);
                 }
@@ -62,8 +64,9 @@ class MessageController extends Controller
         $prof = null;
         if ($profId = session('professional_id')) {
             $prof = Professional::find($profId);
-            if ($prof && !$prof->is_onboarded) {
-                return redirect()->route('professional.profile')->with('warning', 'Please complete all 5 profile onboarding sections before accessing Messages.');
+            $isComplete = $prof && ($prof->is_onboarded || !is_null($prof->submitted_for_review_at) || $prof->completion_percentage >= 60);
+            if ($prof && !$isComplete) {
+                return redirect()->route('professional.profile')->with('warning', 'Please complete your profile sections before accessing Connect.');
             }
         } else {
             $prof = Professional::where('email', $user->email)->first();
@@ -197,9 +200,68 @@ class MessageController extends Controller
 
         $conversations = collect(array_values($conversationsMap))->sortByDesc('last_message_at')->values();
 
-        // Determine active conversation
+        // Check if a specific thread or user or request is explicitly requested
         $selectedRequestId = $request->query('request_id');
         $selectedThreadId = $request->query('thread');
+        $selectedUserId = $request->query('user_id');
+
+        if (!$selectedThreadId && $selectedUserId) {
+            $selectedThreadId = 'user_' . $selectedUserId;
+        } elseif (!$selectedThreadId && $selectedRequestId) {
+            $selectedThreadId = 'req_' . $selectedRequestId;
+        }
+
+        // Dynamically instantiate conversation entry if explicitly requested but not yet in history
+        if ($selectedThreadId && !isset($conversationsMap[$selectedThreadId])) {
+            if (str_starts_with($selectedThreadId, 'user_')) {
+                $targetUid = (int) substr($selectedThreadId, 5);
+                $targetUser = User::find($targetUid);
+                if ($targetUser) {
+                    $targetProf = Professional::where('email', $targetUser->email)->first();
+                    $newConv = [
+                        'id' => $selectedThreadId,
+                        'staffing_request_id' => null,
+                        'proposal' => null,
+                        'title' => $targetProf?->full_name ?: ($targetUser->name ?: 'Direct Chat'),
+                        'counterpart_name' => $targetProf?->full_name ?: ($targetUser->name ?: 'Direct Contact'),
+                        'counterpart_role' => $targetProf ? $targetProf->category : ($targetUser->is_admin ? 'Support Desk' : ucfirst($targetUser->role)),
+                        'counterpart_user_id' => $targetUser->id,
+                        'counterpart_phone' => $targetProf?->phone ?: ($targetUser->phone ?: '919924424746'),
+                        'counterpart_photo' => $targetProf?->profile_photo,
+                        'last_message' => 'Start a conversation',
+                        'last_message_at' => now(),
+                        'status' => 'direct',
+                        'counter_amount' => null,
+                        'unread_count' => 0,
+                    ];
+                    $conversationsMap[$selectedThreadId] = $newConv;
+                    $conversations->prepend($newConv);
+                }
+            } elseif (str_starts_with($selectedThreadId, 'req_')) {
+                $targetRid = (int) substr($selectedThreadId, 4);
+                $targetReq = StaffingRequest::with(['user'])->find($targetRid);
+                if ($targetReq) {
+                    $newConv = [
+                        'id' => $selectedThreadId,
+                        'staffing_request_id' => $targetReq->id,
+                        'proposal' => Proposal::where('staffing_request_id', $targetReq->id)->first(),
+                        'title' => $targetReq->event_name ?: "Order #{$targetReq->id}",
+                        'counterpart_name' => $targetReq->user?->name ?: ($targetReq->full_name ?: 'Event Client'),
+                        'counterpart_role' => 'Client',
+                        'counterpart_user_id' => $targetReq->user_id,
+                        'counterpart_phone' => $targetReq->phone_number ?: ($targetReq->user?->phone ?: '919924424746'),
+                        'counterpart_photo' => null,
+                        'last_message' => 'Start event coordination',
+                        'last_message_at' => now(),
+                        'status' => $targetReq->status,
+                        'counter_amount' => $targetReq->budget,
+                        'unread_count' => 0,
+                    ];
+                    $conversationsMap[$selectedThreadId] = $newConv;
+                    $conversations->prepend($newConv);
+                }
+            }
+        }
 
         $activeConversation = null;
         if ($selectedThreadId) {
@@ -212,12 +274,16 @@ class MessageController extends Controller
             $activeConversation = $conversations->first();
         }
 
-        // Fetch messages for active conversation thread
+        // Fetch messages for active conversation thread and mark as read
         $messages = collect([]);
         if ($activeConversation) {
             if (!empty($activeConversation['staffing_request_id'])) {
+                // Mark received messages for this staffing request as read
                 Message::where('staffing_request_id', $activeConversation['staffing_request_id'])
-                    ->where('receiver_id', $user->id)
+                    ->where(function ($q) use ($user) {
+                        $q->where('receiver_id', $user->id)
+                          ->orWhere('receiver_id', 1);
+                    })
                     ->where('is_read', false)
                     ->update(['is_read' => true]);
 
@@ -244,7 +310,77 @@ class MessageController extends Controller
 
         $admins = User::where('is_admin', true)->get();
 
-        return view('professional.messages', compact('user', 'messages', 'admins', 'conversations', 'activeConversation', 'prof', 'selectedRequestId'));
+        // Support Tickets and Complaints
+        $allTickets = \App\Models\SupportTicket::where('user_id', $user->id)->latest()->get();
+        $supportTickets = $allTickets->filter(function ($t) {
+            return strtolower($t->category ?? '') !== 'complaint';
+        })->values();
+        $complaints = $allTickets->filter(function ($t) {
+            return strtolower($t->category ?? '') === 'complaint';
+        })->values();
+
+        // Event Groups (crew group chats per event)
+        $eventGroups = collect([]);
+        if ($prof) {
+            $eventRequests = StaffingRequest::whereHas('proposals', function ($q) use ($prof) {
+                $q->where('professional_id', $prof->id);
+            })->orWhereHas('assignments', function ($q) use ($prof) {
+                $q->where('professional_id', $prof->id);
+            })->with(['assignments.professional', 'proposals.professional'])->get();
+        } else {
+            $eventRequests = StaffingRequest::where('user_id', $user->id)
+                ->with(['assignments.professional', 'proposals.professional'])->get();
+        }
+
+        foreach ($eventRequests as $req) {
+            $crewMembers = collect([]);
+            foreach ($req->assignments as $as) {
+                if ($as->professional) {
+                    $crewMembers->push($as->professional->full_name);
+                }
+            }
+            foreach ($req->proposals as $pr) {
+                if ($pr->professional) {
+                    $crewMembers->push($pr->professional->full_name);
+                }
+            }
+            $crewMembers = $crewMembers->unique()->values();
+            $crewCount = max(1, $crewMembers->count());
+
+            $lastGroupMsg = Message::where('staffing_request_id', $req->id)->latest()->first();
+
+            $eventGroups->push([
+                'id' => 'group_' . $req->id,
+                'request_id' => $req->id,
+                'name' => ($req->event_name ?: 'Event Crew') . ' — ' . ($req->event_date ? $req->event_date->format('d M') : 'Crew'),
+                'event' => ($req->event_name ?: 'Event') . ' • ' . ($req->location ?: 'Nairobi') . ' • ' . ($req->event_date ? $req->event_date->format('d M Y') : 'Scheduled'),
+                'desc' => $req->requirements ?: 'Crew coordination group for this event gig.',
+                'members' => $crewCount,
+                'members_list' => $crewMembers->take(4)->implode(', ') . ($crewMembers->count() > 4 ? ' + others' : ''),
+                'last_message' => $lastGroupMsg?->message ?: 'Event group activated. Tap to chat.',
+                'last_time' => $lastGroupMsg?->created_at ? $lastGroupMsg->created_at->format('h:i A') : '',
+            ]);
+        }
+
+        $totalUnread = $conversations->sum('unread_count');
+        $groupsCount = $eventGroups->count();
+        $openTicketsCount = $allTickets->where('status', '!=', 'resolved')->count();
+
+        return view('professional.messages', compact(
+            'user',
+            'messages',
+            'admins',
+            'conversations',
+            'activeConversation',
+            'prof',
+            'selectedRequestId',
+            'supportTickets',
+            'complaints',
+            'eventGroups',
+            'totalUnread',
+            'groupsCount',
+            'openTicketsCount'
+        ));
     }
 
     public function fetchLatest(Request $request): JsonResponse
@@ -254,17 +390,42 @@ class MessageController extends Controller
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 
-        $lastId = $request->query('last_id', 0);
+        $lastId = (int) $request->query('last_id', 0);
         $requestId = $request->query('request_id');
+        $counterpartId = $request->query('counterpart_id') ?: $request->query('user_id');
 
-        $messagesQuery = Message::where(function ($q) use ($user) {
-            $q->where('sender_id', $user->id)
-              ->orWhere('receiver_id', $user->id);
-        })
-        ->where('id', '>', $lastId);
+        $messagesQuery = Message::where('id', '>', $lastId);
 
         if ($requestId) {
             $messagesQuery->where('staffing_request_id', $requestId);
+
+            // Mark incoming messages as read for this active staffing request
+            Message::where('staffing_request_id', $requestId)
+                ->where(function ($q) use ($user) {
+                    $q->where('receiver_id', $user->id)
+                      ->orWhere('receiver_id', 1);
+                })
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+        } elseif ($counterpartId) {
+            $messagesQuery->where(function ($q) use ($user, $counterpartId) {
+                $q->where(function ($q2) use ($user, $counterpartId) {
+                    $q2->where('sender_id', $user->id)->where('receiver_id', $counterpartId);
+                })->orWhere(function ($q2) use ($user, $counterpartId) {
+                    $q2->where('sender_id', $counterpartId)->where('receiver_id', $user->id);
+                });
+            });
+
+            // Mark incoming messages as read from this counterpart
+            Message::where('sender_id', $counterpartId)
+                ->where('receiver_id', $user->id)
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+        } else {
+            $messagesQuery->where(function ($q) use ($user) {
+                $q->where('sender_id', $user->id)
+                  ->orWhere('receiver_id', $user->id);
+            });
         }
 
         $messages = $messagesQuery->with(['sender', 'receiver', 'proposal.staffingRequest'])
@@ -272,6 +433,7 @@ class MessageController extends Controller
             ->get()
             ->map(function ($msg) {
                 $msg->attachment_url = get_storage_url($msg->attachment_path);
+                $msg->time_formatted = $msg->created_at ? $msg->created_at->format('h:i A') : 'Just now';
                 return $msg;
             });
 
@@ -289,10 +451,45 @@ class MessageController extends Controller
             })->with(['staffingRequest', 'professional'])->latest()->get();
         }
 
+        $totalUnread = Message::where('receiver_id', $user->id)->where('is_read', false)->count();
+
         return response()->json([
             'success' => true,
             'messages' => $messages,
             'proposals' => $proposals,
+            'unread_total' => $totalUnread,
+        ]);
+    }
+
+    public function markAsRead(Request $request): JsonResponse
+    {
+        $user = $this->getAuthenticatedUser($request);
+        if (!$user) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+
+        $requestId = $request->input('request_id');
+        $counterpartId = $request->input('counterpart_id') ?: $request->input('user_id');
+
+        if ($requestId) {
+            Message::where('staffing_request_id', $requestId)
+                ->where(function ($q) use ($user) {
+                    $q->where('receiver_id', $user->id)->orWhere('receiver_id', 1);
+                })
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+        } elseif ($counterpartId) {
+            Message::where('sender_id', $counterpartId)
+                ->where('receiver_id', $user->id)
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+        }
+
+        $totalUnread = Message::where('receiver_id', $user->id)->where('is_read', false)->count();
+
+        return response()->json([
+            'success' => true,
+            'unread_total' => $totalUnread,
         ]);
     }
 
@@ -339,7 +536,7 @@ class MessageController extends Controller
                         $clientUser = User::create([
                             'name' => $sReq->full_name ?: 'Client',
                             'email' => $sReq->email,
-                            'password' => bcrypt('password'),
+                            'password' => Hash::make(Str::random(64)),
                             'role' => 'client',
                         ]);
                     }
@@ -354,7 +551,28 @@ class MessageController extends Controller
                     // Sender is Client -> Receiver is Crew
                     $prop = Proposal::where('staffing_request_id', $sReq->id)->first();
                     if ($prop && $prop->professional) {
-                        $receiverId = User::where('email', $prop->professional->email)->first()?->id;
+                        $crewUser = User::firstOrCreate(
+                            ['email' => $prop->professional->email],
+                            [
+                                'name' => $prop->professional->full_name,
+                                'password' => Hash::make(Str::random(64)),
+                                'role' => 'professional'
+                            ]
+                        );
+                        $receiverId = $crewUser->id;
+                    } else {
+                        $as = StaffingAssignment::where('staffing_request_id', $sReq->id)->first();
+                        if ($as && $as->professional) {
+                            $crewUser = User::firstOrCreate(
+                                ['email' => $as->professional->email],
+                                [
+                                    'name' => $as->professional->full_name,
+                                    'password' => Hash::make(Str::random(64)),
+                                    'role' => 'professional'
+                                ]
+                            );
+                            $receiverId = $crewUser->id;
+                        }
                     }
                 }
             }
@@ -364,7 +582,15 @@ class MessageController extends Controller
             $prop = Proposal::with(['staffingRequest', 'professional'])->find($data['proposal_id']);
             if ($prop) {
                 if ($user->id === $prop->staffingRequest?->user_id) {
-                    $receiverId = User::where('email', $prop->professional?->email)->first()?->id;
+                    $crewUser = User::firstOrCreate(
+                        ['email' => $prop->professional?->email],
+                        [
+                            'name' => $prop->professional?->full_name ?: 'Crew Member',
+                            'password' => Hash::make(Str::random(64)),
+                            'role' => 'professional'
+                        ]
+                    );
+                    $receiverId = $crewUser->id;
                 } else {
                     $receiverId = $prop->staffingRequest?->user_id;
                 }
@@ -372,7 +598,7 @@ class MessageController extends Controller
         }
 
         if (!$receiverId) {
-            $receiverId = User::where('is_admin', true)->first()?->id;
+            $receiverId = User::where('is_admin', true)->first()?->id ?? 1;
         }
 
         $msg = Message::create([
@@ -391,8 +617,16 @@ class MessageController extends Controller
             // Fallback if broadcast server is offline
         }
 
-        if ($request->wantsJson()) {
-            return response()->json(['success' => true, 'message' => $msg->load(['sender', 'receiver'])]);
+        $msg->load(['sender', 'receiver']);
+        $msg->attachment_url = get_storage_url($msg->attachment_path);
+        $msg->time_formatted = $msg->created_at ? $msg->created_at->format('h:i A') : 'Just now';
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'unread_total' => Message::where('receiver_id', $user->id)->where('is_read', false)->count()
+            ]);
         }
 
         return back()->with('success', 'Message sent successfully!');
@@ -450,7 +684,7 @@ class MessageController extends Controller
                     $clientUser = User::create([
                         'name' => $proposal->staffingRequest->full_name ?: 'Client',
                         'email' => $proposal->staffingRequest->email,
-                        'password' => bcrypt('password'),
+                        'password' => Hash::make(Str::random(64)),
                         'role' => 'client',
                     ]);
                 }

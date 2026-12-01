@@ -2,9 +2,24 @@
 
 @section('content')
 @php
+    $loggedProfId = session('professional_id');
+    $currentUser = auth()->user();
+    if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+        $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+    }
+
     $profs = isset($requestedProfessionals) && $requestedProfessionals->count() > 0 
         ? $requestedProfessionals 
         : (isset($requestedProfessional) && $requestedProfessional ? collect([$requestedProfessional]) : collect());
+    
+    // Disallow self-hiring in selection
+    if ($loggedProfId) {
+        $profs = $profs->reject(fn($p) => $p->id == $loggedProfId);
+        if ($profs->isEmpty()) {
+            $fallback = \App\Models\Professional::where('status', 'approved')->where('id', '!=', $loggedProfId)->first();
+            if ($fallback) $profs = collect([$fallback]);
+        }
+    }
     
     $isMultiCrew = $profs->count() > 1;
     $primaryProf = $profs->first();
@@ -80,9 +95,8 @@
 
             <!-- Logo -->
             <div class="shrink-0 flex items-center gap-2">
-                <a href="{{ url('/') }}" class="flex items-center gap-1.5 font-black text-xl text-slate-900 tracking-tight text-decoration-none">
-                    <span class="w-8 h-8 rounded-xl bg-gradient-to-r from-orange-500 via-pink-500 to-rose-500 flex items-center justify-center text-white text-base">A</span>
-                    <span>AfriCrew</span>
+                <a href="{{ url('/') }}" class="flex items-center text-decoration-none group">
+                    <img src="{{ asset('images/africrew_logo.png') }}" alt="AfriCrew" class="h-8 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform duration-200">
                 </a>
             </div>
         </div>
@@ -310,11 +324,6 @@
                             </div>
 
                             <div>
-                                <span class="text-[10px] font-extrabold uppercase text-slate-400 block tracking-wider">DURATION</span>
-                                <span id="sidebar-duration" class="font-extrabold text-slate-800 text-sm block mt-0.5">8 Hours</span>
-                            </div>
-
-                            <div>
                                 <span class="text-[10px] font-extrabold uppercase text-slate-400 block tracking-wider">OFFER / BUDGET</span>
                                 <span id="sidebar-budget" class="font-extrabold text-emerald-600 text-sm block mt-0.5">KES {{ number_format($baseDailyRate) }} (Negotiable)</span>
                             </div>
@@ -424,43 +433,6 @@
                                     placeholder="e.g. Nairobi, Kenya"
                                     oninput="syncSidebarValues()"
                                     class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm placeholder-slate-400 outline-none focus:border-rose-500 focus:bg-white transition-all font-extrabold">
-                            </div>
-                        </div>
-
-                        <!-- Daily Shift Hours & Dynamic Duration Calculation -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
-                            <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                                    DAILY SHIFT DURATION <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="relative">
-                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none">⏱️</span>
-                                    <select id="shift_hours_select" name="shift_hours" onchange="syncSidebarValues()"
-                                        class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl pl-11 pr-5 py-4 text-slate-900 text-sm outline-none focus:border-rose-500 focus:bg-white transition-all font-bold appearance-none cursor-pointer">
-                                        <option value="8" selected>8 Hours / Day (Standard Full Day)</option>
-                                        <option value="4">4 Hours / Day (Half Day Shift)</option>
-                                        <option value="5">5 Hours / Day (5-Hour Shift)</option>
-                                        <option value="6">6 Hours / Day (6-Hour Shift)</option>
-                                        <option value="10">10 Hours / Day (Extended Shift)</option>
-                                        <option value="12">12 Hours / Day (Full Day + Overtime)</option>
-                                    </select>
-                                    <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">▼</span>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                                    CALCULATED WORKLOAD COMMITMENT
-                                </label>
-                                <div id="calculated_duration_box" class="w-full bg-rose-50/70 border border-rose-200/80 rounded-2xl px-5 py-3.5 flex items-center justify-between">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-rose-500 text-base">📊</span>
-                                        <span class="text-xs font-bold text-slate-600">Total Commitment:</span>
-                                    </div>
-                                    <span id="calculated_duration_display" class="text-xs sm:text-sm font-black text-rose-600 bg-white px-3 py-1 rounded-xl shadow-xs border border-rose-100">
-                                        1 Day (8 Hours Full Day)
-                                    </span>
-                                </div>
                             </div>
                         </div>
 
@@ -639,10 +611,6 @@
                                 <span class="font-extrabold text-slate-800" id="sidebar2-date">{{ $eventDate }}</span>
                             </div>
                             <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-bold">Duration</span>
-                                <span class="font-extrabold text-rose-600" id="sidebar2-duration">8 Hours</span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
                                 <span class="text-slate-400 font-bold">Budget</span>
                                 <span class="font-extrabold text-emerald-600" id="sidebar2-budget">KES {{ number_format($baseDailyRate) }}</span>
                             </div>
@@ -746,10 +714,6 @@
                                 <span class="font-extrabold text-slate-800" id="sidebar3-duties">Registration Lead</span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-slate-400 font-bold">Duration</span>
-                                <span class="font-extrabold text-rose-600" id="sidebar3-duration">8 Hours</span>
-                            </div>
-                            <div class="flex justify-between items-center">
                                 <span class="text-slate-400 font-bold">Budget</span>
                                 <span class="font-extrabold text-emerald-600" id="sidebar3-budget">KES {{ number_format($baseDailyRate) }}</span>
                             </div>
@@ -796,13 +760,11 @@
                             <div id="review-type" class="text-xs text-slate-500 font-semibold truncate">Corporate Gala</div>
                         </div>
 
-                        <!-- Schedule & Duration -->
+                        <!-- Schedule & Dates -->
                         <div class="bg-[#FAF9F6] border border-slate-200/70 rounded-2xl p-4 space-y-1">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">SCHEDULE & DURATION</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">SCHEDULE & DATES</span>
                             <div id="review-date" class="font-extrabold text-slate-900 text-xs truncate">Select dates</div>
-                            <div id="review-duration" class="font-black text-rose-600 bg-rose-100/70 border border-rose-200/80 px-2 py-0.5 rounded-lg text-[11px] inline-block mt-0.5">
-                                8 Hours (1 Day)
-                            </div>
+                            <span id="event_days_badge" class="inline-block bg-amber-100 text-amber-900 font-black text-[10px] px-2 py-0.5 rounded-full mt-1">1 Day</span>
                         </div>
 
                         <!-- Venue / Location -->
@@ -1257,20 +1219,15 @@ function handleFileSelected(input) {
 document.addEventListener('DOMContentLoaded', () => {
     if (typeof flatpickr !== 'undefined') {
         window.fpStaffPicker = flatpickr('#event_date', {
-            mode: 'range',
+            mode: 'multiple',
             dateFormat: 'd M Y',
+            conjunction: ', ',
             minDate: new Date(Date.now() + 6 * 60 * 60 * 1000),
             onChange: function(selectedDates, dateStr, instance) {
-                if (selectedDates.length === 2) {
-                    const diffMs = Math.abs(selectedDates[1].getTime() - selectedDates[0].getTime());
-                    calculatedDaysCount = Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1;
-                    const startStr = instance.formatDate(selectedDates[0], 'd M Y');
-                    const endStr = instance.formatDate(selectedDates[1], 'd M Y');
-                    instance.input.value = `${startStr} - ${endStr} (${calculatedDaysCount} ${calculatedDaysCount === 1 ? 'Day' : 'Days'})`;
-                } else if (selectedDates.length === 1) {
-                    calculatedDaysCount = 1;
-                    const startStr = instance.formatDate(selectedDates[0], 'd M Y');
-                    instance.input.value = `${startStr} (1 Day)`;
+                calculatedDaysCount = Math.max(1, selectedDates.length);
+                if (selectedDates.length > 0) {
+                    const formattedList = selectedDates.map(d => instance.formatDate(d, 'd M Y')).join(', ');
+                    instance.input.value = `${formattedList} (${calculatedDaysCount} ${calculatedDaysCount === 1 ? 'Day' : 'Days'})`;
                 }
                 syncSidebarValues();
             }

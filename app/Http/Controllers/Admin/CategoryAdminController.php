@@ -14,7 +14,7 @@ class CategoryAdminController extends Controller
 {
     public function index(): View
     {
-        $categories = Category::latest()->get();
+        $categories = Category::withCount('skills')->latest()->get();
 
         // Get count of registered staff per category
         $categoryCounts = [];

@@ -94,40 +94,50 @@
                             </td>
                             <td class="py-4 px-6 text-center">
                                 @if($skill->is_active)
-                                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-black text-[10px] uppercase">
-                                        ✓ Active
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] border border-emerald-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Active
                                     </span>
                                 @else
-                                    <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 font-bold text-[10px] uppercase">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px] border border-slate-200">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                                         Disabled
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-4 px-6 text-right space-x-2">
-                                <!-- Edit Skill Button -->
-                                <button type="button" 
-                                        onclick="openEditSkillModal({{ $skill->id }}, '{{ addslashes($skill->name) }}', {{ $skill->category_id }}, '{{ addslashes($skill->description ?? '') }}', {{ $skill->is_active ? 1 : 0 }})" 
-                                        class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs transition-all">
-                                    ✏️ Edit
-                                </button>
-
-                                <!-- Toggle Status Form -->
-                                <form method="POST" action="{{ route('admin.skills.toggle', $skill) }}" class="inline-block">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs transition-all">
-                                        {{ $skill->is_active ? 'Disable' : 'Enable' }}
+                            <td class="py-4 px-6 text-right">
+                                <div class="inline-flex items-center justify-end gap-2">
+                                    <!-- Edit Skill Button -->
+                                    <button type="button" 
+                                            onclick="openEditSkillModal({{ $skill->id }}, '{{ addslashes($skill->name) }}', {{ $skill->category_id }}, '{{ addslashes($skill->description ?? '') }}', {{ $skill->is_active ? 1 : 0 }})" 
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-extrabold text-xs transition-all"
+                                            title="Edit Skill">
+                                        <span>✏️ Edit</span>
                                     </button>
-                                </form>
 
-                                <!-- Delete Form -->
-                                <form method="POST" action="{{ route('admin.skills.destroy', $skill) }}" class="inline-block">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" onclick="return confirm('Are you sure you want to delete skill {{ $skill->name }}?')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-extrabold text-xs transition-all">
-                                        🗑️ Delete
-                                    </button>
-                                </form>
+                                    <!-- Toggle Status Form -->
+                                    <form method="POST" action="{{ route('admin.skills.toggle', $skill) }}" class="inline">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" 
+                                                class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 font-bold text-xs transition-all"
+                                                title="{{ $skill->is_active ? 'Disable this skill' : 'Enable this skill' }}">
+                                            {{ $skill->is_active ? 'Disable' : 'Enable' }}
+                                        </button>
+                                    </form>
+
+                                    <!-- Delete Form -->
+                                    <form method="POST" action="{{ route('admin.skills.destroy', $skill) }}" class="inline">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" 
+                                                onclick="return confirm('Are you sure you want to delete skill {{ addslashes($skill->name) }}?')" 
+                                                class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all" 
+                                                title="Delete Skill">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -148,7 +158,7 @@
 <div id="modal-add-skill" class="fixed inset-0 bg-slate-950/70 z-50 flex items-center justify-center p-4 hidden backdrop-blur-xs">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl">
         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-            <h3 class="text-base font-black text-slate-900">Add Skill Under Category</h3>
+            <h3 class="text-base font-black text-slate-900">Add New Crew Skill</h3>
             <button onclick="toggleAddSkillModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-black flex items-center justify-center">✕</button>
         </div>
 
@@ -157,18 +167,16 @@
             <div>
                 <label class="block text-slate-700 mb-1">Target Category *</label>
                 <select name="category_id" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-bold outline-none focus:border-amber-500">
-                    <option value="">-- Select Category --</option>
+                    <option value="">Select a Category...</option>
                     @foreach($categories as $cat)
-                        <option value="{{ $cat->id }}" {{ (string)$selectedCategoryId === (string)$cat->id ? 'selected' : '' }}>
-                            {{ $cat->icon ?: '🏷️' }} {{ $cat->name }}
-                        </option>
+                        <option value="{{ $cat->id }}">{{ $cat->icon ?: '🏷️' }} {{ $cat->name }}</option>
                     @endforeach
                 </select>
             </div>
 
             <div>
                 <label class="block text-slate-700 mb-1">Skill Name *</label>
-                <input type="text" name="name" required placeholder="e.g. VIP Table Delegation / Sound Mixing" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-bold outline-none focus:border-amber-500">
+                <input type="text" name="name" required placeholder="e.g. VIP Table Service, Crowd Engagement" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 font-bold outline-none focus:border-amber-500">
             </div>
 
             <div>

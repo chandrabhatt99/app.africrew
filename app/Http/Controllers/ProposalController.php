@@ -58,6 +58,10 @@ class ProposalController extends Controller
                     $proposal->staffingRequest,
                     $proposal->professional?->full_name
                 );
+                \App\Services\SmsNotificationService::sendBookingConfirmedToClient(
+                    $proposal->staffingRequest,
+                    $proposal->professional?->full_name
+                );
             }
             $msg = "Proposal accepted!";
         } elseif ($data['action'] === 'counter') {

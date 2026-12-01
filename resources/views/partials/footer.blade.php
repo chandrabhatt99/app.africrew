@@ -1,5 +1,5 @@
 @php
-    $isAuthRoute = request()->routeIs('client.login') || request()->routeIs('client.register') || request()->routeIs('staff.login') || request()->routeIs('admin.login');
+    $isAuthRoute = request()->routeIs('client.login') || request()->routeIs('client.register') || request()->routeIs('staff.login') || request()->routeIs('admin.login') || request()->routeIs('crew.create');
     $isCrmPanel = !$isAuthRoute && (request()->routeIs('client.*') || request()->routeIs('professional.*') || request()->routeIs('messages') || request()->routeIs('admin.*'));
 @endphp
 
@@ -19,7 +19,7 @@
             </div>
         </div>
     </footer>
-@else
+@elseif(!$isAuthRoute)
     <!-- Global Public Marketing Footer (Matching Africrew Reference Specification) -->
     <footer id="contact" class="bg-[#080D1D] text-slate-300 pt-16 sm:pt-20 pb-12 transition-colors duration-200 scroll-mt-20">
         <div class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">

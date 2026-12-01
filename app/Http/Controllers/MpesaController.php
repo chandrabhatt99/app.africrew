@@ -20,10 +20,22 @@ class MpesaController extends Controller
     }
 
     /**
-     * Initiate Lipa na M-Pesa Online (STK Push) from Client or Admin.
+     * Initiate Lipa na M-Pesa Online (STK Push) from Client, Admin, or Mobile API.
      */
     public function stkPush(Request $request): JsonResponse
     {
+        // Parameter aliases support (phone vs phone_number, booking_id vs staffing_request_id)
+        if (!$request->has('phone') && $request->has('phone_number')) {
+            $request->merge(['phone' => $request->input('phone_number')]);
+        }
+        if (!$request->has('staffing_request_id')) {
+            if ($request->has('booking_id')) {
+                $request->merge(['staffing_request_id' => $request->input('booking_id')]);
+            } elseif ($request->has('request_id')) {
+                $request->merge(['staffing_request_id' => $request->input('request_id')]);
+            }
+        }
+
         $validated = $request->validate([
             'phone' => ['required', 'string'],
             'amount' => ['required', 'numeric', 'min:1'],
@@ -37,10 +49,10 @@ class MpesaController extends Controller
         $transactionDesc = $validated['transaction_desc'] ?? 'Escrow Payment';
         $userId = Auth::id();
 
-        // If staffing_request_id is provided, verify client owns it or is admin
-        if ($staffingRequestId) {
+        // If staffing_request_id is provided, verify client owns it if user is authenticated and not admin
+        if ($staffingRequestId && Auth::check() && !Auth::user()->is_admin) {
             $staffingRequest = StaffingRequest::find($staffingRequestId);
-            if ($staffingRequest && !Auth::user()?->is_admin && $staffingRequest->user_id && $staffingRequest->user_id !== $userId) {
+            if ($staffingRequest && $staffingRequest->user_id && $staffingRequest->user_id !== $userId && $staffingRequest->email !== Auth::user()->email) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Unauthorized action on this booking request.',
@@ -118,91 +130,6 @@ class MpesaController extends Controller
             'amount' => $transaction->amount,
             'phone' => $transaction->phone_number,
             'result_desc' => $transaction->result_desc,
-        ]);
-    }
-
-    /**
-     * Local / Sandbox simulation endpoint for testing without live public ngrok tunnel.
-     */
-    public function simulateSuccess(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'checkout_request_id' => ['required', 'string'],
-            'mpesa_receipt' => ['nullable', 'string'],
-        ]);
-
-        $transaction = MpesaTransaction::where('checkout_request_id', $validated['checkout_request_id'])->first();
-
-        if (!$transaction) {
-            return response()->json(['success' => false, 'message' => 'Transaction not found.'], 404);
-        }
-
-        $receipt = (!empty($validated['mpesa_receipt'])) 
-            ? $validated['mpesa_receipt'] 
-            : ('AFR' . strtoupper(substr(md5((string) microtime(true)), 0, 7)));
-
-        $simulatedPayload = [
-            'Body' => [
-                'stkCallback' => [
-                    'MerchantRequestID' => $transaction->merchant_request_id ?: 'TEST-MERCHANT-1',
-                    'CheckoutRequestID' => $transaction->checkout_request_id,
-                    'ResultCode' => 0,
-                    'ResultDesc' => 'The service request is processed successfully (Sandbox Simulation).',
-                    'CallbackMetadata' => [
-                        'Item' => [
-                            ['Name' => 'Amount', 'Value' => (float) $transaction->amount],
-                            ['Name' => 'MpesaReceiptNumber', 'Value' => $receipt],
-                            ['Name' => 'TransactionDate', 'Value' => date('YmdHis')],
-                            ['Name' => 'PhoneNumber', 'Value' => $transaction->phone_number],
-                        ],
-                    ],
-                ],
-            ],
-        ];
-
-        $this->mpesaService->handleStkCallback($simulatedPayload);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'M-Pesa payment simulated successfully.',
-            'receipt' => $receipt,
-        ]);
-    }
-
-    /**
-     * Local / Sandbox simulation endpoint for testing payment failure.
-     */
-    public function simulateFailure(Request $request): JsonResponse
-    {
-        $validated = $request->validate([
-            'checkout_request_id' => ['required', 'string'],
-            'reason' => ['nullable', 'string'],
-        ]);
-
-        $transaction = MpesaTransaction::where('checkout_request_id', $validated['checkout_request_id'])->first();
-
-        if (!$transaction) {
-            return response()->json(['success' => false, 'message' => 'Transaction not found.'], 404);
-        }
-
-        $reason = $validated['reason'] ?? 'The user cancelled the transaction.';
-
-        $simulatedPayload = [
-            'Body' => [
-                'stkCallback' => [
-                    'MerchantRequestID' => $transaction->merchant_request_id ?: 'TEST-MERCHANT-1',
-                    'CheckoutRequestID' => $transaction->checkout_request_id,
-                    'ResultCode' => 1032,
-                    'ResultDesc' => $reason,
-                ],
-            ],
-        ];
-
-        $this->mpesaService->handleStkCallback($simulatedPayload);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'M-Pesa payment failure simulated successfully.',
         ]);
     }
 

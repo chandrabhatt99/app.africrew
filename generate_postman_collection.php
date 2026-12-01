@@ -260,6 +260,19 @@ $clientFolder = [
                         'description' => 'Revoke current client API token.',
                     ],
                 ],
+                [
+                    'name' => 'Client Dashboard Summary',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => bearerHeader('clientToken'),
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/client/dashboard',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'client', 'dashboard'],
+                        ],
+                        'description' => 'Get consolidated client dashboard metrics (active bookings, total spent, completed gigs).',
+                    ],
+                ],
             ],
         ],
 
@@ -550,25 +563,85 @@ $clientFolder = [
                         'description' => 'Poll payment status after STK Push prompt is sent to client phone.',
                     ],
                 ],
+            ],
+        ],
+
+        // Client Support Subfolder
+        [
+            'name' => '1.8 Support & Help Desk',
+            'item' => [
                 [
-                    'name' => 'Simulate Payment Success (Sandbox/Local)',
+                    'name' => 'Get Support Tickets',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => bearerHeader('clientToken'),
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/client/support/tickets',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'client', 'support', 'tickets'],
+                        ],
+                        'description' => 'Retrieve list of client helpdesk inquiries and tickets.',
+                    ],
+                ],
+                [
+                    'name' => 'Create Support Ticket',
                     'request' => [
                         'method' => 'POST',
                         'header' => jsonHeader('clientToken'),
                         'body' => [
                             'mode' => 'raw',
                             'raw' => json_encode([
-                                'checkout_request_id' => 'ws_CO_SAMPLE_CHECKOUT_ID',
-                                'mpesa_receipt_number' => 'QWE123RTY',
-                                'staffing_request_id' => 1,
+                                'subject' => 'Request tax invoice for booking #BK-8821',
+                                'category' => 'Billing / Invoicing',
+                                'priority' => 'medium',
+                                'description' => 'Please provide the official ETR receipt and PDF invoice for our corporate accounting records.',
                             ], JSON_PRETTY_PRINT),
                         ],
                         'url' => [
-                            'raw' => '{{baseUrl}}/api/mpesa/simulate-success',
+                            'raw' => '{{baseUrl}}/api/v1/client/support/tickets',
                             'host' => ['{{baseUrl}}'],
-                            'path' => ['api', 'mpesa', 'simulate-success'],
+                            'path' => ['api', 'v1', 'client', 'support', 'tickets'],
                         ],
-                        'description' => 'Simulate successful M-Pesa callback for local development.',
+                        'description' => 'Submit a ticket to AfriCrew support team as a client.',
+                    ],
+                ],
+            ],
+        ],
+
+        // Client Notifications Subfolder
+        [
+            'name' => '1.9 Server Notifications',
+            'item' => [
+                [
+                    'name' => 'Get Notifications',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => bearerHeader('clientToken'),
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/client/notifications',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'client', 'notifications'],
+                        ],
+                        'description' => 'Get dynamic server alerts for booking confirmations, shift updates, and payments.',
+                    ],
+                ],
+                [
+                    'name' => 'Mark Notification Read',
+                    'request' => [
+                        'method' => 'POST',
+                        'header' => jsonHeader('clientToken'),
+                        'body' => [
+                            'mode' => 'raw',
+                            'raw' => json_encode([
+                                'id' => 'booking_1_confirmed',
+                            ], JSON_PRETTY_PRINT),
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/client/notifications/mark-read',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'client', 'notifications', 'mark-read'],
+                        ],
+                        'description' => 'Mark client notification as acknowledged.',
                     ],
                 ],
             ],
@@ -715,6 +788,41 @@ $crewFolder = [
                             'path' => ['api', 'v1', 'crew', 'logout'],
                         ],
                         'description' => 'Revoke current crew session token.',
+                    ],
+                ],
+                [
+                    'name' => 'Crew Dashboard Summary',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => bearerHeader('crewToken'),
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/crew/dashboard',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'crew', 'dashboard'],
+                        ],
+                        'description' => 'Get consolidated crew dashboard metrics (active shifts, balance, pending escrow, rating, completion).',
+                    ],
+                ],
+                [
+                    'name' => 'Update Crew Availability & Calendar',
+                    'request' => [
+                        'method' => 'POST',
+                        'header' => jsonHeader('crewToken'),
+                        'body' => [
+                            'mode' => 'raw',
+                            'raw' => json_encode([
+                                'availability' => 'Available',
+                                'status' => 'Available',
+                                'blocked_dates' => ['2026-11-25', '2026-11-26'],
+                                'availability_dates' => ['2026-11-27', '2026-11-28'],
+                            ], JSON_PRETTY_PRINT),
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/crew/availability',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'crew', 'availability'],
+                        ],
+                        'description' => 'Dedicated endpoint to toggle status (Available, Busy, Off) and manage calendar availability.',
                     ],
                 ],
             ],
@@ -1052,6 +1160,26 @@ $crewFolder = [
                     ],
                 ],
                 [
+                    'name' => 'Advance Shift Lifecycle Stage',
+                    'request' => [
+                        'method' => 'POST',
+                        'header' => jsonHeader('crewToken'),
+                        'body' => [
+                            'mode' => 'raw',
+                            'raw' => json_encode([
+                                'stage' => 'on_my_way',
+                                'notes' => 'En route to venue via taxi',
+                            ], JSON_PRETTY_PRINT),
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/crew/shifts/{{shiftId}}/advance-stage',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'crew', 'shifts', '{{shiftId}}', 'advance-stage'],
+                        ],
+                        'description' => 'Advance shift stage (on_my_way, clocked_in, checked_in, paused, completed).',
+                    ],
+                ],
+                [
                     'name' => 'Complete Shift (Mark Shift Fulfilled)',
                     'request' => [
                         'method' => 'POST',
@@ -1331,6 +1459,45 @@ $crewFolder = [
                 ],
             ],
         ],
+
+        // Crew Notifications Subfolder
+        [
+            'name' => '2.8 Server Notifications',
+            'item' => [
+                [
+                    'name' => 'Get Crew Notifications',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => bearerHeader('crewToken'),
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/crew/notifications',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'crew', 'notifications'],
+                        ],
+                        'description' => 'Get dynamic server alerts for shift invitations, payouts, and approvals.',
+                    ],
+                ],
+                [
+                    'name' => 'Mark Notification Read',
+                    'request' => [
+                        'method' => 'POST',
+                        'header' => jsonHeader('crewToken'),
+                        'body' => [
+                            'mode' => 'raw',
+                            'raw' => json_encode([
+                                'id' => 'shift_1_assigned',
+                            ], JSON_PRETTY_PRINT),
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/crew/notifications/mark-read',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'crew', 'notifications', 'mark-read'],
+                        ],
+                        'description' => 'Mark crew notification as acknowledged.',
+                    ],
+                ],
+            ],
+        ],
     ],
 ];
 
@@ -1385,4 +1552,11 @@ $jsonContent = json_encode($collection, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASH
 $targetPath = __DIR__ . '/public/africrew_mobile_api_collection.json';
 file_put_contents($targetPath, $jsonContent);
 
-echo "Successfully generated Postman Collection at: " . $targetPath . " (" . strlen($jsonContent) . " bytes)\n";
+$appTargetPath = 'C:/Users/RentEz/Desktop/projects/AfricrewApp/africrew_mobile_api_collection.json';
+if (file_exists('C:/Users/RentEz/Desktop/projects/AfricrewApp')) {
+    file_put_contents($appTargetPath, $jsonContent);
+}
+
+echo "Successfully generated Postman Collection at:\n";
+echo "  1. " . $targetPath . " (" . strlen($jsonContent) . " bytes)\n";
+echo "  2. " . $appTargetPath . " (" . strlen($jsonContent) . " bytes)\n";

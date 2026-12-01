@@ -53,6 +53,17 @@ Route::prefix('v1')->group(function () {
         // Direct Messaging
         Route::get('/messages', [ClientMobileController::class, 'getConversations']);
         Route::post('/messages', [ClientMobileController::class, 'sendMessage']);
+
+        // Support Tickets
+        Route::get('/support/tickets', [ClientMobileController::class, 'getSupportTickets']);
+        Route::post('/support/tickets', [ClientMobileController::class, 'createSupportTicket']);
+
+        // Notifications
+        Route::get('/notifications', [ClientMobileController::class, 'getNotifications']);
+        Route::post('/notifications/mark-read', [ClientMobileController::class, 'markNotificationRead']);
+
+        // Dashboard Summary Metrics
+        Route::get('/dashboard', [ClientMobileController::class, 'getDashboardSummary']);
     });
 
     // ==========================================
@@ -68,10 +79,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/forgot-password', [CrewMobileController::class, 'forgotPassword']);
         Route::post('/reset-password', [CrewMobileController::class, 'resetPassword']);
         Route::get('/status', [CrewMobileController::class, 'checkStatus']);
+        Route::get('/dashboard', [CrewMobileController::class, 'getDashboardSummary']);
+        Route::post('/availability', [CrewMobileController::class, 'updateAvailability']);
 
         // Profile Builder, Rates & Bio
         Route::post('/profile/update', [CrewMobileController::class, 'updateProfile']);
         Route::post('/profile/expertises', [CrewMobileController::class, 'updateExpertises']);
+        Route::post('/profile/journey-blogs', [CrewMobileController::class, 'updateJourneyBlogs']);
         Route::post('/profile/gallery', [CrewMobileController::class, 'uploadGalleryPhoto']);
         Route::delete('/profile/gallery', [CrewMobileController::class, 'deleteGalleryPhoto']);
         Route::post('/profile/education', [CrewMobileController::class, 'updateEducation']);
@@ -87,6 +101,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/shifts/{id}', [CrewMobileController::class, 'getShiftDetail']);
         Route::post('/shifts/{id}/respond', [CrewMobileController::class, 'respondShift']);
         Route::post('/shifts/{id}/check-in', [CrewMobileController::class, 'checkInShift']);
+        Route::post('/shifts/{id}/advance-stage', [CrewMobileController::class, 'advanceShiftStage']);
         Route::post('/shifts/{id}/complete', [CrewMobileController::class, 'completeShift']);
         Route::post('/contracts/{id}/sign', [CrewMobileController::class, 'signContract']);
 
@@ -108,6 +123,10 @@ Route::prefix('v1')->group(function () {
         // Support & Help Desk
         Route::get('/support/tickets', [CrewMobileController::class, 'getSupportTickets']);
         Route::post('/support/tickets', [CrewMobileController::class, 'createSupportTicket']);
+
+        // Notifications
+        Route::get('/notifications', [CrewMobileController::class, 'getNotifications']);
+        Route::post('/notifications/mark-read', [CrewMobileController::class, 'markNotificationRead']);
     });
 
     // ==========================================
@@ -125,19 +144,26 @@ Route::prefix('v1')->group(function () {
 */
 Route::prefix('mpesa')->group(function () {
     // Initiate STK Push (Lipa na M-Pesa Online)
-    Route::post('/stkpush', [MpesaController::class, 'stkPush'])->name('api.mpesa.stkpush');
+    Route::post('/stkpush', [MpesaController::class, 'stkPush'])->middleware('throttle:10,1')->name('api.mpesa.stkpush');
+    Route::post('/stk-push', [MpesaController::class, 'stkPush'])->middleware('throttle:10,1'); // Alias with hyphen
 
     // Safaricom Webhook Callbacks
     Route::post('/stk-callback', [MpesaController::class, 'stkCallback'])->name('api.mpesa.callback');
     Route::post('/callback', [MpesaController::class, 'stkCallback']); // Alias
 
     // Transaction Status Check (for front-end polling)
-    Route::get('/status/{checkoutRequestId}', [MpesaController::class, 'checkStatus'])->name('api.mpesa.status');
-
-    // Sandbox Simulation (for local testing when webhooks are blocked)
-    Route::post('/simulate-success', [MpesaController::class, 'simulateSuccess'])->name('api.mpesa.simulate');
+    Route::get('/status/{checkoutRequestId}', [MpesaController::class, 'checkStatus'])->middleware('throttle:30,1')->name('api.mpesa.status');
 
     // Direct C2B Paybill Hooks
     Route::post('/c2b/validation', [MpesaController::class, 'c2bValidation']);
     Route::post('/c2b/confirmation', [MpesaController::class, 'c2bConfirmation']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Paystack Payment Gateway Webhooks
+|--------------------------------------------------------------------------
+*/
+Route::prefix('paystack')->group(function () {
+    Route::post('/webhook', [\App\Http\Controllers\PaystackController::class, 'webhook'])->name('api.paystack.webhook');
 });

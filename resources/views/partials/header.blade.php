@@ -1,33 +1,51 @@
 @php
     $profId = session('professional_id');
-    $isLoggedIn = !empty($profId);
     $currentProf = $profId ? \App\Models\Professional::find($profId) : null;
-    $username = $currentProf ? ($currentProf->username ?? Str::slug(strtok($currentProf->full_name ?? 'User', ' '))) : null;
-    $avatarUrl = $currentProf ? $currentProf->profile_photo_url : null;
+    if (!$currentProf && Auth::check() && (Auth::user()->role === 'professional' || !in_array(Auth::user()->role, ['client', 'admin']))) {
+        $currentProf = \App\Models\Professional::where('email', Auth::user()->email)->first();
+        if ($currentProf && !$profId) {
+            $profId = $currentProf->id;
+            session(['professional_id' => $profId]);
+        }
+    }
+    $isLoggedIn = !empty($currentProf);
+    $rawUsername = $currentProf ? ($currentProf->username ?? (Auth::check() ? (Auth::user()->username ?? null) : null)) : (Auth::check() ? (Auth::user()->username ?? null) : null);
+    $cleanUsername = !empty($rawUsername) ? ucfirst(strtolower(ltrim($rawUsername, '@'))) : null;
+    $nameParts = $currentProf ? preg_split('/\s+/', trim($currentProf->full_name ?? '')) : (Auth::check() ? preg_split('/\s+/', trim(Auth::user()->name ?? '')) : []);
+    $firstWordName = !empty($nameParts[0]) ? ucfirst(strtolower($nameParts[0])) : null;
+    $userTopName = $cleanUsername ?: ($firstWordName ?: ($currentProf ? ($currentProf->full_name ?? 'Crew') : (Auth::check() ? Auth::user()->name : 'Crew Member')));
+    $displayName = $userTopName;
+    $username = $cleanUsername ?: ($currentProf ? ($currentProf->username ?? Str::slug(strtok($currentProf->full_name ?? 'User', ' '))) : null);
+    $avatarUrl = $currentProf ? $currentProf->profile_photo_url : (Auth::check() ? Auth::user()->avatar : null);
 
     $isAuthRoute = request()->routeIs('client.login') || request()->routeIs('client.register') || request()->routeIs('staff.login') || request()->routeIs('admin.login');
-    $isCrmPanel = !$isAuthRoute && (request()->routeIs('client.*') || request()->routeIs('professional.*') || request()->routeIs('messages') || request()->routeIs('admin.*'));
+    $isCrmPanel = !$isAuthRoute && (request()->routeIs('client.*') || request()->routeIs('professional.*') || request()->routeIs('messages') || request()->routeIs('connect') || request()->routeIs('support') || request()->routeIs('admin.*'));
 
     $pageTitle = 'Dashboard';
     if (request()->routeIs('client.dashboard')) {
         $pageTitle = 'Client Portal Dashboard';
     } elseif (request()->routeIs('professional.dashboard')) {
         $pageTitle = 'Crew Operations Dashboard';
-    } elseif (request()->routeIs('messages') || request()->routeIs('professional.messages') || request()->routeIs('professional.message') || request()->routeIs('client.messages')) {
-        $pageTitle = 'Messages & Price Negotiation';
+    } elseif (request()->routeIs('messages') || request()->routeIs('professional.messages') || request()->routeIs('professional.message') || request()->routeIs('client.messages') || request()->routeIs('connect') || request()->routeIs('professional.connect')) {
+        $pageTitle = 'Connect';
     } elseif (request()->routeIs('professional.shifts')) {
-        $pageTitle = 'Shifts & Schedule Calendar';
+        $pageTitle = 'My Gigs';
     } elseif (request()->routeIs('professional.wallet')) {
-        $pageTitle = 'Wallet & Withdrawal Escrow';
+        $pageTitle = 'MyWallet';
     } elseif (request()->routeIs('professional.profile')) {
         $pageTitle = 'Profile & Resume Builder';
     } elseif (request()->routeIs('professional.notifications')) {
         $pageTitle = 'System Notifications';
-    } elseif (request()->routeIs('professional.support')) {
-        $pageTitle = 'Support Desk & Help Tickets';
+    } elseif (request()->routeIs('professional.support') || request()->routeIs('support')) {
+        $pageTitle = 'Support Desk & Dispute Center';
     } elseif (request()->routeIs('crew.index')) {
         $pageTitle = 'Vetted Crew Catalog';
     }
+
+    // Role resolution
+    $isAdmin = Auth::check() && (Auth::user()->is_admin || Auth::user()->role === 'admin');
+    $isCrew = Auth::check() && !$isAdmin && (Auth::user()->role === 'professional' || $currentProf !== null);
+    $isClient = Auth::check() && !$isAdmin && !$isCrew;
 @endphp
 
 @if($isCrmPanel)
@@ -53,53 +71,40 @@
                 </div>
             </div>
 
-            <!-- Right: Notifications & User Profile -->
+            <!-- Right: Notifications & Sleek User Profile Avatar Dropdown -->
             <div class="flex items-center gap-3 shrink-0">
-                @if(Auth::check() && (!Auth::user()->is_admin || Auth::user()->role === 'client' || request()->routeIs('client.*')))
-                    <!-- Client Portal User Badge -->
-                    <a href="{{ route('client.dashboard') }}" class="flex items-center gap-2 text-decoration-none group">
-                        @if(Auth::user()->avatar)
-                            <img src="{{ Auth::user()->avatar }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-xl object-cover border border-amber-400 shadow-xs group-hover:scale-105 transition-transform">
-                        @else
-                            <div class="w-8 h-8 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shadow-xs group-hover:scale-105 transition-transform border border-amber-400/40">
-                                {{ strtoupper(substr(Auth::user()->name ?? 'C', 0, 1)) }}
+                @if($isAdmin && (request()->routeIs('admin.*') || (!request()->routeIs('professional.*') && !request()->routeIs('client.*'))))
+                    <!-- Admin Avatar Dropdown -->
+                    <div class="relative" id="userMenuAdminCrm">
+                        <button type="button" onclick="toggleUserMenu('AdminCrm')" class="flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ Auth::user()->name }}">
+                            <div class="w-8 h-8 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shadow-md border-2 border-amber-400">
+                                A
                             </div>
-                        @endif
-                        <div class="hidden sm:flex flex-col text-left">
-                            <span class="text-xs font-black text-slate-900 group-hover:text-amber-600 transition-colors">{{ Auth::user()->name }}</span>
-                            <span class="text-[9px] font-black uppercase tracking-wider text-amber-700">CLIENT</span>
-                        </div>
-                    </a>
-
-                    <!-- Client Sign Out Button -->
-                    <form method="POST" action="{{ route('client.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all flex items-center gap-1.5 border border-rose-200/80" title="Sign Out">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                            <span class="hidden sm:inline">Sign Out</span>
                         </button>
-                    </form>
-                @elseif(Auth::check() && Auth::user()->is_admin)
-                    <!-- Admin User Badge -->
-                    <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2 text-decoration-none group">
-                        <div class="w-8 h-8 rounded-xl bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shadow-xs group-hover:scale-105 transition-transform border border-amber-400/40">
-                            A
+                        <div id="userMenuDropdownAdminCrm" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100">
+                                <p class="text-xs font-black text-slate-900 truncate">{{ Auth::user()->name }}</p>
+                                <span class="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full mt-0.5">Administrator</span>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👑</span> <span>Admin Portal</span>
+                                </a>
+                                <a href="{{ route('admin.settings.index') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>⚙️</span> <span>System Settings</span>
+                                </a>
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('admin.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
-                        <div class="hidden sm:flex flex-col text-left">
-                            <span class="text-xs font-black text-slate-900 group-hover:text-amber-600 transition-colors">{{ Auth::user()->name }}</span>
-                            <span class="text-[9px] font-black uppercase tracking-wider text-rose-600">ADMIN</span>
-                        </div>
-                    </a>
-
-                    <!-- Admin Sign Out Button -->
-                    <form method="POST" action="{{ route('admin.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all flex items-center gap-1.5 border border-rose-200/80" title="Sign Out">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                            <span class="hidden sm:inline">Sign Out</span>
-                        </button>
-                    </form>
-                @elseif($isLoggedIn && $currentProf)
+                    </div>
+                @elseif($isCrew)
                     <!-- Notifications Bell Icon -->
                     <a href="{{ route('professional.notifications') }}" class="relative p-2 rounded-xl text-slate-700 hover:bg-slate-100 focus:outline-none transition-all border border-slate-200/60" title="Notifications">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
@@ -108,29 +113,102 @@
                         </span>
                     </a>
 
-                    <!-- Crew User Profile Badge -->
-                    <a href="{{ route('professional.profile') }}" class="flex items-center gap-2 text-decoration-none group">
-                        @if($avatarUrl)
-                            <img src="{{ $avatarUrl }}" alt="{{ $username }}" class="w-8 h-8 rounded-xl object-cover border border-amber-400 shadow-xs group-hover:scale-105 transition-transform">
-                        @else
-                            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black flex items-center justify-center text-xs shadow-xs group-hover:scale-105 transition-transform">
-                                {{ strtoupper(substr($username ?? 'C', 0, 1)) }}
-                            </div>
-                        @endif
-                        <div class="hidden sm:flex flex-col text-left">
-                            <span class="text-xs font-black text-slate-900 group-hover:text-amber-600 transition-colors" id="user-name-text">{{ $username }}</span>
-                            <span class="text-[9px] font-black uppercase tracking-wider text-amber-700">CREW</span>
-                        </div>
-                    </a>
-
-                    <!-- Crew Sign Out Button -->
-                    <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs transition-all flex items-center gap-1.5 border border-rose-200/80" title="Sign Out">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                            <span class="hidden sm:inline">Sign Out</span>
+                    <!-- Crew Avatar Dropdown -->
+                    <div class="relative" id="userMenuCrewCrm">
+                        <button type="button" onclick="toggleUserMenu('CrewCrm')" class="relative flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ $displayName }}">
+                            @if($avatarUrl)
+                                <img src="{{ $avatarUrl }}" alt="{{ $displayName }}" class="w-8 h-8 rounded-full object-cover border-2 border-amber-400 shadow-sm">
+                            @else
+                                <div class="w-8 h-8 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shadow-sm border-2 border-amber-400">
+                                    {{ strtoupper(substr($displayName ?? 'C', 0, 1)) }}
+                                </div>
+                            @endif
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white absolute bottom-0 right-0 shadow-xs"></span>
                         </button>
-                    </form>
+                        <div id="userMenuDropdownCrewCrm" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">
+                                @if($avatarUrl)
+                                    <img src="{{ $avatarUrl }}" alt="{{ $displayName }}" class="w-9 h-9 rounded-full object-cover border border-amber-400 shrink-0">
+                                @else
+                                    <div class="w-9 h-9 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shrink-0">
+                                        {{ strtoupper(substr($displayName ?? 'C', 0, 1)) }}
+                                    </div>
+                                @endif
+                                <div class="min-w-0">
+                                    <p class="text-xs font-black text-slate-950 truncate">{{ $displayName }}</p>
+                                    <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5 truncate max-w-full">
+                                        {{ $currentProf->category ?? 'Crew Specialist' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('professional.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👤</span> <span>My Profile & Resume</span>
+                                </a>
+                                <a href="{{ route('professional.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📊</span> <span>Operations Dashboard</span>
+                                </a>
+                                <a href="{{ route('professional.messages') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💬</span> <span>Messages & Connect</span>
+                                </a>
+                                <a href="{{ route('professional.shifts') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💼</span> <span>My Gigs</span>
+                                </a>
+                                <a href="{{ route('professional.wallet') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💳</span> <span>MyWallet</span>
+                                </a>
+                                @if($currentProf)
+                                    <a href="{{ route('crew.show', $currentProf->id) }}" target="_blank" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                        <span>🌐</span> <span>View Public CV</span>
+                                    </a>
+                                @endif
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @elseif($isClient)
+                    <!-- Client Avatar Dropdown -->
+                    <div class="relative" id="userMenuClientCrm">
+                        <button type="button" onclick="toggleUserMenu('ClientCrm')" class="relative flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ Auth::user()->name }}">
+                            @if(Auth::check() && Auth::user()->avatar)
+                                <img src="{{ Auth::user()->avatar }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full object-cover border-2 border-amber-400 shadow-sm">
+                            @else
+                                <div class="w-8 h-8 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shadow-sm border-2 border-amber-400">
+                                    {{ strtoupper(substr(Auth::check() ? Auth::user()->name : 'C', 0, 1)) }}
+                                </div>
+                            @endif
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white absolute bottom-0 right-0 shadow-xs"></span>
+                        </button>
+                        <div id="userMenuDropdownClientCrm" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100">
+                                <p class="text-xs font-black text-slate-950 truncate">{{ Auth::check() ? Auth::user()->name : 'Client' }}</p>
+                                <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5">Client Account</span>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('client.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📊</span> <span>Client Portal</span>
+                                </a>
+                                <a href="{{ route('hire.create') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📋</span> <span>Post Crew Request</span>
+                                </a>
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('client.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 @endif
             </div>
 
@@ -194,49 +272,136 @@
                 </a>
             </nav>
 
-            <!-- Right: Action CTA (Matching africrew.com) -->
-            <div class="hidden md:flex items-center gap-3 lg:gap-3.5 shrink-0">
-                @if(Auth::check() && (!Auth::user()->is_admin || Auth::user()->role === 'client'))
-                    <a href="{{ route('client.dashboard') }}" class="px-5 py-2.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-extrabold text-sm text-decoration-none flex items-center gap-2 hover:bg-amber-100 transition-all shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        @if(Auth::user()->avatar)
-                            <img src="{{ Auth::user()->avatar }}" alt="{{ Auth::user()->name }}" class="w-6 h-6 rounded-full object-cover border border-amber-400">
-                        @else
-                            <div class="w-6 h-6 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-[11px]">
-                                {{ strtoupper(substr(Auth::user()->name ?? 'C', 0, 1)) }}
+            <!-- Right: Clean Profile Avatar Dropdown / Login CTAs -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                @if($isAdmin)
+                    <!-- Admin Avatar Dropdown -->
+                    <div class="relative" id="userMenuAdmin">
+                        <button type="button" onclick="toggleUserMenu('Admin')" class="flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ Auth::user()->name }}">
+                            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs sm:text-sm shadow-md border-2 border-amber-400">
+                                A
                             </div>
-                        @endif
-                        <span>Client Portal</span>
-                    </a>
-                    <form method="POST" action="{{ route('client.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-4 py-2 rounded-full bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100 transition-all border border-rose-200">Sign Out</button>
-                    </form>
-                @elseif(Auth::check() && Auth::user()->is_admin)
-                    <a href="{{ route('admin.dashboard') }}" class="px-5 py-2.5 rounded-full bg-slate-900 text-amber-400 font-extrabold text-sm text-decoration-none flex items-center gap-2 hover:bg-slate-800 transition-all shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Admin Portal</span>
-                    </a>
-                    <form method="POST" action="{{ route('admin.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-4 py-2 rounded-full bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100 transition-all border border-rose-200">Sign Out</button>
-                    </form>
-                @elseif($isLoggedIn && $currentProf)
-                    <a href="{{ route('professional.dashboard') }}" class="px-5 py-2.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-extrabold text-sm text-decoration-none flex items-center gap-2 hover:bg-amber-100 transition-all shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        @if($avatarUrl)
-                            <img src="{{ $avatarUrl }}" alt="{{ $username }}" class="w-6 h-6 rounded-full object-cover border border-amber-400">
-                        @else
-                            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 font-black flex items-center justify-center text-[11px]">
-                                {{ strtoupper(substr($username ?? 'C', 0, 1)) }}
+                        </button>
+                        <div id="userMenuDropdownAdmin" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100">
+                                <p class="text-xs font-black text-slate-900 truncate">{{ Auth::user()->name }}</p>
+                                <span class="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full mt-0.5">Administrator</span>
                             </div>
-                        @endif
-                        <span>Crew Portal ({{ $username }})</span>
-                    </a>
-                    <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="px-4 py-2 rounded-full bg-rose-50 text-rose-600 font-bold text-xs hover:bg-rose-100 transition-all border border-rose-200">Sign Out</button>
-                    </form>
+                            <div class="py-1">
+                                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👑</span> <span>Admin Portal</span>
+                                </a>
+                                <a href="{{ route('admin.settings.index') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>⚙️</span> <span>System Settings</span>
+                                </a>
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('admin.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @elseif($isCrew)
+                    <!-- Crew Avatar Dropdown -->
+                    <div class="relative" id="userMenuCrew">
+                        <button type="button" onclick="toggleUserMenu('Crew')" class="relative flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ $displayName }}">
+                            @if($avatarUrl)
+                                <img src="{{ $avatarUrl }}" alt="{{ $displayName }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border-2 border-amber-400 shadow-sm">
+                            @else
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs sm:text-sm shadow-sm border-2 border-amber-400">
+                                    {{ strtoupper(substr($displayName ?? 'C', 0, 1)) }}
+                                </div>
+                            @endif
+                            <span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white absolute bottom-0 right-0 shadow-xs"></span>
+                        </button>
+                        <div id="userMenuDropdownCrew" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">
+                                @if($avatarUrl)
+                                    <img src="{{ $avatarUrl }}" alt="{{ $displayName }}" class="w-9 h-9 rounded-full object-cover border border-amber-400 shrink-0">
+                                @else
+                                    <div class="w-9 h-9 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs shrink-0">
+                                        {{ strtoupper(substr($displayName ?? 'C', 0, 1)) }}
+                                    </div>
+                                @endif
+                                <div class="min-w-0">
+                                    <p class="text-xs font-black text-slate-950 truncate">{{ $displayName }}</p>
+                                    <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5 truncate max-w-full">
+                                        {{ $currentProf->category ?? 'Crew Specialist' }}
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('professional.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👤</span> <span>My Profile & Resume</span>
+                                </a>
+                                <a href="{{ route('professional.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📊</span> <span>Operations Dashboard</span>
+                                </a>
+                                <a href="{{ route('professional.messages') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💬</span> <span>Messages & Connect</span>
+                                </a>
+                                <a href="{{ route('professional.shifts') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💼</span> <span>My Gigs</span>
+                                </a>
+                                <a href="{{ route('professional.wallet') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>💳</span> <span>MyWallet</span>
+                                </a>
+                                @if($currentProf)
+                                    <a href="{{ route('crew.show', $currentProf->id) }}" target="_blank" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                        <span>🌐</span> <span>View Public CV</span>
+                                    </a>
+                                @endif
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @elseif($isClient)
+                    <!-- Client Avatar Dropdown -->
+                    <div class="relative" id="userMenuClient">
+                        <button type="button" onclick="toggleUserMenu('Client')" class="relative flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-amber-400 focus:outline-none transition-all cursor-pointer" title="{{ Auth::user()->name }}">
+                            @if(Auth::check() && Auth::user()->avatar)
+                                <img src="{{ Auth::user()->avatar }}" alt="{{ Auth::user()->name }}" class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover border-2 border-amber-400 shadow-sm">
+                            @else
+                                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-900 text-amber-400 font-black flex items-center justify-center text-xs sm:text-sm shadow-sm border-2 border-amber-400">
+                                    {{ strtoupper(substr(Auth::check() ? Auth::user()->name : 'C', 0, 1)) }}
+                                </div>
+                            @endif
+                            <span class="w-3 h-3 rounded-full bg-emerald-500 border-2 border-white absolute bottom-0 right-0 shadow-xs"></span>
+                        </button>
+                        <div id="userMenuDropdownClient" class="hidden absolute right-0 mt-2 w-56 bg-white border border-slate-200/90 rounded-2xl shadow-xl py-2 z-50">
+                            <div class="px-4 py-2.5 border-b border-slate-100">
+                                <p class="text-xs font-black text-slate-950 truncate">{{ Auth::check() ? Auth::user()->name : 'Client' }}</p>
+                                <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5">Client Account</span>
+                            </div>
+                            <div class="py-1">
+                                <a href="{{ route('client.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📊</span> <span>Client Portal</span>
+                                </a>
+                                <a href="{{ route('hire.create') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>📋</span> <span>Post Crew Request</span>
+                                </a>
+                            </div>
+                            <div class="border-t border-slate-100 pt-1">
+                                <form method="POST" action="{{ route('client.logout') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors text-left cursor-pointer">
+                                        <span>🚪</span> <span>Sign Out</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 @else
                     <a href="{{ route('client.login') }}" class="px-4 lg:px-5 py-2.5 rounded-full border border-slate-200/90 hover:border-slate-300 bg-white hover:bg-slate-50 text-slate-800 hover:text-slate-950 font-bold text-xs lg:text-sm text-decoration-none flex items-center gap-1.5 lg:gap-2 shadow-2xs hover:shadow-xs transition-all duration-200 whitespace-nowrap">
                         <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
@@ -247,34 +412,9 @@
                         <span>Crew Login</span>
                     </a>
                 @endif
-            </div>
 
-            <!-- Mobile Right: Client / Crew Portal or Login Buttons + Navigation Toggle -->
-            <div class="flex md:hidden items-center gap-1.5 sm:gap-2">
-                @if(Auth::check() && (!Auth::user()->is_admin || Auth::user()->role === 'client'))
-                    <a href="{{ route('client.dashboard') }}" class="px-3 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-black text-xs flex items-center gap-1.5 text-decoration-none shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Client Portal</span>
-                    </a>
-                @elseif(Auth::check() && Auth::user()->is_admin)
-                    <a href="{{ route('admin.dashboard') }}" class="px-3 py-1.5 rounded-full bg-slate-900 text-amber-400 font-black text-xs flex items-center gap-1.5 text-decoration-none shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Admin</span>
-                    </a>
-                @elseif($isLoggedIn && $currentProf)
-                    <a href="{{ route('professional.dashboard') }}" class="px-3 py-1.5 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-black text-xs flex items-center gap-1.5 text-decoration-none shadow-2xs">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span>Crew Portal</span>
-                    </a>
-                @else
-                    <a href="{{ route('client.login') }}" class="px-2.5 sm:px-3 py-1.5 rounded-full border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-800 font-bold text-[11px] sm:text-xs flex items-center gap-1 text-decoration-none shadow-2xs">
-                        <span>Client Login</span>
-                    </a>
-                    <a href="{{ route('staff.login') }}" class="px-2.5 sm:px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 hover:opacity-95 text-white font-black text-[11px] sm:text-xs flex items-center gap-1 text-decoration-none shadow-xs">
-                        <span>Crew Login</span>
-                    </a>
-                @endif
-                <button onclick="togglePublicMobileNav()" type="button" class="p-2 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200 focus:outline-none" aria-label="Open Navigation">
+                <!-- Mobile Hamburger Navigation Toggle -->
+                <button onclick="togglePublicMobileNav()" type="button" class="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 border border-slate-200 focus:outline-none ml-1" aria-label="Open Navigation">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                 </button>
             </div>
@@ -302,21 +442,21 @@
             </nav>
             
             <div class="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
-                @if(Auth::check() && (!Auth::user()->is_admin || Auth::user()->role === 'client'))
-                    <a href="{{ route('client.dashboard') }}" class="w-full text-center py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs text-decoration-none">Go to Client Portal</a>
-                    <form method="POST" action="{{ route('client.logout') }}" class="m-0">
-                        @csrf
-                        <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>
-                    </form>
-                @elseif(Auth::check() && Auth::user()->is_admin)
+                @if($isAdmin)
                     <a href="{{ route('admin.dashboard') }}" class="w-full text-center py-2.5 rounded-xl bg-slate-900 text-amber-400 font-black text-xs text-decoration-none">Go to Admin Portal</a>
                     <form method="POST" action="{{ route('admin.logout') }}" class="m-0">
                         @csrf
                         <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>
                     </form>
-                @elseif($isLoggedIn && $currentProf)
-                    <a href="{{ route('professional.dashboard') }}" class="w-full text-center py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs text-decoration-none">Go to Crew Portal</a>
+                @elseif($isCrew)
+                    <a href="{{ route('professional.profile') }}" class="w-full text-center py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs text-decoration-none">My Profile & Resume</a>
                     <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>
+                    </form>
+                @elseif($isClient)
+                    <a href="{{ route('client.dashboard') }}" class="w-full text-center py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs text-decoration-none">Go to Client Portal</a>
+                    <form method="POST" action="{{ route('client.logout') }}" class="m-0">
                         @csrf
                         <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>
                     </form>
@@ -338,5 +478,21 @@
             const nav = document.getElementById('public-mobile-nav');
             if (nav) nav.classList.toggle('hidden');
         }
+
+        function toggleUserMenu(role) {
+            const dropdown = document.getElementById('userMenuDropdown' + role);
+            if (!dropdown) return;
+            const isHidden = dropdown.classList.contains('hidden');
+            document.querySelectorAll('[id^="userMenuDropdown"]').forEach(d => d.classList.add('hidden'));
+            if (isHidden) {
+                dropdown.classList.remove('hidden');
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('[id^="userMenu"]')) {
+                document.querySelectorAll('[id^="userMenuDropdown"]').forEach(d => d.classList.add('hidden'));
+            }
+        });
     </script>
 @endif

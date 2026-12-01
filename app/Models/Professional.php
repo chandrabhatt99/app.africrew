@@ -16,12 +16,17 @@ class Professional extends Model
         'booking_policy', 'availability_dates', 'blocked_dates', 'assignment_types', 'gallery_photos',
         'availability', 'preferred_locations', 'other_cities', 'social_links', 'resume',
         'government_id', 'status', 'is_public', 'submitted_for_review_at', 'interview_date', 'interview_time', 'interview_link', 'interviewer_name', 'interview_notes', 'interview_status', 'payment_details',
+        'uniform', 'journey_blogs',
         'email_verified_at', 'verification_token', 'is_onboarded',
         'wallet_pending', 'wallet_balance', 'wallet_withdrawn',
-        'google_id', 'facebook_id', 'auth_provider', 'api_token'
+        'google_id', 'facebook_id', 'linkedin_id', 'auth_provider', 'api_token'
     ];
 
     protected $hidden = ['password', 'api_token'];
+
+    protected $attributes = [
+        'currency' => 'KES',
+    ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
@@ -46,6 +51,8 @@ class Professional extends Model
         'blocked_dates' => 'array',
         'assignment_types' => 'array',
         'payment_details' => 'array',
+        'uniform' => 'array',
+        'journey_blogs' => 'array',
         'wallet_pending' => 'decimal:2',
         'wallet_balance' => 'decimal:2',
         'wallet_withdrawn' => 'decimal:2',

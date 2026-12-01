@@ -1,6 +1,6 @@
 {
     "info": {
-        "_postman_id": "africrew-mobile-api-v1-6ad9e1d570419",
+        "_postman_id": "africrew-mobile-api-v1-6b000f0d59410",
         "name": "AfriCrew Mobile Apps API Collection (Client & Crew Complete Suite)",
         "description": "Complete Postman API Collection for AfriCrew Mobile Applications.\n\nCovers the entire lifecycle for both:\n1. Client Mobile Application (Discovery, Booking, M-Pesa Escrow, Contracts, Messaging, Reviews)\n2. Crew Mobile Application (Onboarding, Status, Profile Builder, Expertises, Shifts, Wallet/Payouts, Messaging, Support)\n3. Shared Catalog & M-Pesa Payment Gateway\n\nTokens are automatically captured in {{clientToken}} and {{crewToken}} upon login or registration.",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
@@ -157,56 +157,6 @@
                                     ]
                                 },
                                 "description": "Log in as a Client. Automatically saves {{clientToken}}."
-                            }
-                        },
-                        {
-                            "name": "Client Google Login",
-                            "event": [
-                                {
-                                    "listen": "test",
-                                    "script": {
-                                        "type": "text/javascript",
-                                        "exec": [
-                                            "var jsonData = pm.response.json();",
-                                            "if (jsonData && jsonData.token) {",
-                                            "    pm.environment.set(\"clientToken\", jsonData.token);",
-                                            "    pm.collectionVariables.set(\"clientToken\", jsonData.token);",
-                                            "}"
-                                        ]
-                                    }
-                                }
-                            ],
-                            "request": {
-                                "method": "POST",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "type": "text"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "type": "text"
-                                    }
-                                ],
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n    \"id_token\": \"GOOGLE_ID_TOKEN_FROM_NATIVE_SIGN_IN\"\n}"
-                                },
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/v1/client/google-login",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "v1",
-                                        "client",
-                                        "google-login"
-                                    ]
-                                },
-                                "description": "Sign in or create a client using a Google OpenID Connect ID token. The backend verifies its signature, issuer, expiration, audience, and verified email with Google. The token audience must match GOOGLE_CLIENT_ID. Saves the AfriCrew API token to {{clientToken}}."
                             }
                         },
                         {
@@ -379,6 +329,37 @@
                                     ]
                                 },
                                 "description": "Revoke current client API token."
+                            }
+                        },
+                        {
+                            "name": "Client Dashboard Summary",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{clientToken}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/client/dashboard",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "client",
+                                        "dashboard"
+                                    ]
+                                },
+                                "description": "Get consolidated client dashboard metrics (active bookings, total spent, completed gigs)."
                             }
                         }
                     ]
@@ -955,9 +936,46 @@
                                 },
                                 "description": "Poll payment status after STK Push prompt is sent to client phone."
                             }
+                        }
+                    ]
+                },
+                {
+                    "name": "1.8 Support & Help Desk",
+                    "item": [
+                        {
+                            "name": "Get Support Tickets",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{clientToken}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/client/support/tickets",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "client",
+                                        "support",
+                                        "tickets"
+                                    ]
+                                },
+                                "description": "Retrieve list of client helpdesk inquiries and tickets."
+                            }
                         },
                         {
-                            "name": "Simulate Payment Success (Sandbox/Local)",
+                            "name": "Create Support Ticket",
                             "request": {
                                 "method": "POST",
                                 "header": [
@@ -979,20 +997,99 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n    \"checkout_request_id\": \"ws_CO_SAMPLE_CHECKOUT_ID\",\n    \"mpesa_receipt_number\": \"QWE123RTY\",\n    \"staffing_request_id\": 1\n}"
+                                    "raw": "{\n    \"subject\": \"Request tax invoice for booking #BK-8821\",\n    \"category\": \"Billing \\/ Invoicing\",\n    \"priority\": \"medium\",\n    \"description\": \"Please provide the official ETR receipt and PDF invoice for our corporate accounting records.\"\n}"
                                 },
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/mpesa/simulate-success",
+                                    "raw": "{{baseUrl}}/api/v1/client/support/tickets",
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "path": [
                                         "api",
-                                        "mpesa",
-                                        "simulate-success"
+                                        "v1",
+                                        "client",
+                                        "support",
+                                        "tickets"
                                     ]
                                 },
-                                "description": "Simulate successful M-Pesa callback for local development."
+                                "description": "Submit a ticket to AfriCrew support team as a client."
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "1.9 Server Notifications",
+                    "item": [
+                        {
+                            "name": "Get Notifications",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{clientToken}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/client/notifications",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "client",
+                                        "notifications"
+                                    ]
+                                },
+                                "description": "Get dynamic server alerts for booking confirmations, shift updates, and payments."
+                            }
+                        },
+                        {
+                            "name": "Mark Notification Read",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{clientToken}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"id\": \"booking_1_confirmed\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/client/notifications/mark-read",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "client",
+                                        "notifications",
+                                        "mark-read"
+                                    ]
+                                },
+                                "description": "Mark client notification as acknowledged."
                             }
                         }
                     ]
@@ -1040,7 +1137,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n    \"full_name\": \"Joyce Omwamba\",\n    \"username\": \"joyce72\",\n    \"email\": \"joyce412@example.com\",\n    \"phone\": \"+254700112233\",\n    \"category\": \"Ushers\",\n    \"gender\": \"Female\",\n    \"city\": \"Nairobi\",\n    \"country\": \"Kenya\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\"\n}"
+                                    "raw": "{\n    \"full_name\": \"Joyce Omwamba\",\n    \"username\": \"joyce96\",\n    \"email\": \"joyce950@example.com\",\n    \"phone\": \"+254700112233\",\n    \"category\": \"Ushers\",\n    \"gender\": \"Female\",\n    \"city\": \"Nairobi\",\n    \"country\": \"Kenya\",\n    \"password\": \"password123\",\n    \"password_confirmation\": \"password123\"\n}"
                                 },
                                 "url": {
                                     "raw": "{{baseUrl}}/api/v1/crew/register",
@@ -1106,56 +1203,6 @@
                                     ]
                                 },
                                 "description": "Log in as a Crew Member using email, username, or phone. Saves {{crewToken}}."
-                            }
-                        },
-                        {
-                            "name": "Crew Google Login",
-                            "event": [
-                                {
-                                    "listen": "test",
-                                    "script": {
-                                        "type": "text/javascript",
-                                        "exec": [
-                                            "var jsonData = pm.response.json();",
-                                            "if (jsonData && jsonData.token) {",
-                                            "    pm.environment.set(\"crewToken\", jsonData.token);",
-                                            "    pm.collectionVariables.set(\"crewToken\", jsonData.token);",
-                                            "}"
-                                        ]
-                                    }
-                                }
-                            ],
-                            "request": {
-                                "method": "POST",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "type": "text"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "type": "text"
-                                    }
-                                ],
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n    \"id_token\": \"GOOGLE_ID_TOKEN_FROM_NATIVE_SIGN_IN\"\n}"
-                                },
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/v1/crew/google-login",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "v1",
-                                        "crew",
-                                        "google-login"
-                                    ]
-                                },
-                                "description": "Sign in or create a crew account using a Google OpenID Connect ID token. The backend verifies its signature, issuer, expiration, audience, and verified email with Google. The token audience must match GOOGLE_CLIENT_ID. New crew accounts are created pending profile onboarding. Saves the AfriCrew API token to {{crewToken}}."
                             }
                         },
                         {
@@ -1319,6 +1366,77 @@
                                     ]
                                 },
                                 "description": "Revoke current crew session token."
+                            }
+                        },
+                        {
+                            "name": "Crew Dashboard Summary",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{crewToken}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/dashboard",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "dashboard"
+                                    ]
+                                },
+                                "description": "Get consolidated crew dashboard metrics (active shifts, balance, pending escrow, rating, completion)."
+                            }
+                        },
+                        {
+                            "name": "Update Crew Availability & Calendar",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{crewToken}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"availability\": \"Available\",\n    \"status\": \"Available\",\n    \"blocked_dates\": [\n        \"2026-11-25\",\n        \"2026-11-26\"\n    ],\n    \"availability_dates\": [\n        \"2026-11-27\",\n        \"2026-11-28\"\n    ]\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/availability",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "availability"
+                                    ]
+                                },
+                                "description": "Dedicated endpoint to toggle status (Available, Busy, Off) and manage calendar availability."
                             }
                         }
                     ]
@@ -1650,7 +1768,7 @@
                                             "key": "resume",
                                             "type": "file",
                                             "src": "",
-                                            "description": "Required before profile review: PDF, DOC, or DOCX, maximum 10 MB"
+                                            "description": "Curriculum Vitae / Resume (PDF)"
                                         },
                                         {
                                             "key": "government_id",
@@ -1673,39 +1791,7 @@
                                         "upload-documents"
                                     ]
                                 },
-                                "description": "Multipart upload. Resume accepts PDF, DOC, or DOCX up to 10 MB. Profile photo and cover photo accept images up to 5 MB; government ID accepts PDF/JPG/JPEG/PNG up to 10 MB. Resume upload is optional while saving a draft but required before review submission. Invalid files return HTTP 422 with field errors."
-                            }
-                        },
-                        {
-                            "name": "Submit Crew Profile for Review",
-                            "request": {
-                                "method": "POST",
-                                "header": [
-                                    {
-                                        "key": "Authorization",
-                                        "value": "******",
-                                        "type": "text"
-                                    },
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "type": "text"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/v1/crew/profile/submit",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "v1",
-                                        "crew",
-                                        "profile",
-                                        "submit"
-                                    ]
-                                },
-                                "description": "Submit the authenticated crew profile for review. Requires an uploaded resume (PDF, DOC, or DOCX, maximum 10 MB) that still exists on the server and at least 60% profile completion. HTTP 422 returns errors.resume when the resume is missing or unavailable; otherwise it returns completion_percentage and next_requirement when the completion threshold is unmet."
+                                "description": "Upload Avatar photo, Cover photo, Resume CV, and Government ID document for KYC."
                             }
                         },
                         {
@@ -1897,6 +1983,48 @@
                                     ]
                                 },
                                 "description": "Clock-in upon arrival at event venue."
+                            }
+                        },
+                        {
+                            "name": "Advance Shift Lifecycle Stage",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{crewToken}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"stage\": \"on_my_way\",\n    \"notes\": \"En route to venue via taxi\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/shifts/{{shiftId}}/advance-stage",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "shifts",
+                                        "{{shiftId}}",
+                                        "advance-stage"
+                                    ]
+                                },
+                                "description": "Advance shift stage (on_my_way, clocked_in, checked_in, paused, completed)."
                             }
                         },
                         {
@@ -2433,6 +2561,83 @@
                                     ]
                                 },
                                 "description": "Submit a ticket to AfriCrew administrative team."
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "2.8 Server Notifications",
+                    "item": [
+                        {
+                            "name": "Get Crew Notifications",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{crewToken}}",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/notifications",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "notifications"
+                                    ]
+                                },
+                                "description": "Get dynamic server alerts for shift invitations, payouts, and approvals."
+                            }
+                        },
+                        {
+                            "name": "Mark Notification Read",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "text"
+                                    },
+                                    {
+                                        "key": "Authorization",
+                                        "value": "Bearer {{crewToken}}",
+                                        "type": "text"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"id\": \"shift_1_assigned\"\n}"
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/v1/crew/notifications/mark-read",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "v1",
+                                        "crew",
+                                        "notifications",
+                                        "mark-read"
+                                    ]
+                                },
+                                "description": "Mark crew notification as acknowledged."
                             }
                         }
                     ]

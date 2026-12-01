@@ -11,6 +11,7 @@ use Illuminate\View\View;
 
 use App\Models\User;
 use App\Services\EmailNotificationService;
+use App\Services\SmsNotificationService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -19,13 +20,31 @@ class StaffingRequestController extends Controller
 {
     public function create(Request $request)
     {
-        $idsParam = $request->query('requested_professional_ids') ?? $request->query('ids') ?? $request->query('staff_id') ?? $request->query('professional_id');
+        $loggedProfId = session('professional_id');
+        $currentUser = auth()->user();
+        if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+            $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+        }
+
+        $idsParam = $request->query('requested_professional_ids') ?? $request->query('ids') ?? $request->query('staff_id') ?? $request->query('professional_id') ?? $request->query('crew');
         $requestedProfessionals = collect();
 
         if ($idsParam) {
             $idsArray = is_array($idsParam) ? $idsParam : explode(',', $idsParam);
             $idsArray = array_filter(array_map('trim', $idsArray));
             
+            // Prevent logged-in crew from hiring themselves
+            if ($loggedProfId) {
+                $hadSelf = in_array($loggedProfId, $idsArray);
+                $idsArray = array_values(array_diff($idsArray, [$loggedProfId]));
+
+                if ($hadSelf && empty($idsArray)) {
+                    $selfProf = \App\Models\Professional::find($loggedProfId);
+                    return redirect()->route('crew.show', $selfProf ?? $loggedProfId)
+                        ->with('error', 'You cannot hire yourself for a staffing request.');
+                }
+            }
+
             if (!empty($idsArray)) {
                 $requestedProfessionals = \App\Models\Professional::where('status', 'approved')
                     ->whereIn('id', $idsArray)
@@ -35,7 +54,11 @@ class StaffingRequestController extends Controller
 
         $requestedProfessional = $requestedProfessionals->first();
         if (!$requestedProfessional) {
-            $requestedProfessional = \App\Models\Professional::where('status', 'approved')->first();
+            $fallbackQuery = \App\Models\Professional::where('status', 'approved');
+            if ($loggedProfId) {
+                $fallbackQuery->where('id', '!=', $loggedProfId);
+            }
+            $requestedProfessional = $fallbackQuery->first();
         }
 
         $categories = \App\Models\Category::where('is_active', true)->get();
@@ -47,7 +70,11 @@ class StaffingRequestController extends Controller
     {
         $loggedProfId = session('professional_id');
         $currentUser = auth()->user();
-        if (($loggedProfId && $loggedProfId == $professional->id) || ($currentUser && strtolower($currentUser->email) === strtolower($professional->email))) {
+        if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+            $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+        }
+
+        if (($loggedProfId && $loggedProfId == $professional->id) || ($currentUser && strtolower(trim($currentUser->email)) === strtolower(trim($professional->email)))) {
             return redirect()->route('crew.show', $professional)->with('error', 'You cannot hire yourself for a staffing request.');
         }
 
@@ -130,6 +157,29 @@ class StaffingRequestController extends Controller
         }
         $profIds = array_unique(array_filter(array_map('trim', $profIds)));
 
+        // Security check: Crew members cannot hire themselves
+        $loggedProfId = session('professional_id');
+        $currentUser = auth()->user();
+        if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
+            $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
+        }
+        $submittedEmail = strtolower(trim($data['email']));
+        $currentUserEmail = $currentUser ? strtolower(trim($currentUser->email)) : null;
+
+        if (!empty($profIds)) {
+            foreach ($profIds as $checkId) {
+                $targetProf = \App\Models\Professional::find($checkId);
+                if ($targetProf) {
+                    $targetEmail = strtolower(trim($targetProf->email));
+                    if (($loggedProfId && $loggedProfId == $targetProf->id) ||
+                        ($submittedEmail && $submittedEmail === $targetEmail) ||
+                        ($currentUserEmail && $currentUserEmail === $targetEmail)) {
+                        return back()->withInput()->with('error', 'You cannot hire yourself for an event staffing request.');
+                    }
+                }
+            }
+        }
+
         unset($data['requested_professional_id'], $data['requested_professional_ids']);
         $password = $data['password'] ?? null;
         unset($data['password'], $data['password_confirmation']);
@@ -149,6 +199,7 @@ class StaffingRequestController extends Controller
                     'role' => 'client',
                 ]);
                 EmailNotificationService::sendClientWelcome($user);
+                SmsNotificationService::sendClientRegistrationWelcome($user);
             }
             Auth::login($user);
             $data['user_id'] = $user->id;
@@ -212,13 +263,15 @@ class StaffingRequestController extends Controller
                     event(new \App\Events\NewMessageSent($msgObj));
                 } catch (\Throwable $e) {}
 
-                // Send email notification to Crew Member
+                // Send email & SMS notifications to Crew Member
                 EmailNotificationService::sendBookingRequestToCrew($prof, $staffingRequest);
                 EmailNotificationService::sendCrewBooked($prof, $staffingRequest);
+                SmsNotificationService::sendNewBookingToCrew($prof, $staffingRequest);
             }
 
-            // Send confirmation & contract signing email to Client
+            // Send confirmation & contract signing email & SMS to Client
             EmailNotificationService::sendCrewConfirmedToClient($staffingRequest);
+            SmsNotificationService::sendBookingConfirmedToClient($staffingRequest);
         }
 
         return redirect()->route('client.dashboard')->with('success', 'Your staffing request and client portal account have been created successfully!');

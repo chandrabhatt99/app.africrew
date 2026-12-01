@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\MpesaTransaction;
 use App\Models\StaffingRequest;
 use App\Services\EmailNotificationService;
+use App\Services\SmsNotificationService;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +34,15 @@ class MpesaService
         $this->consumerSecret = (string) config('mpesa.consumer_secret', '');
         $this->shortcode = (string) config('mpesa.shortcode', '174379');
         $this->passkey = (string) config('mpesa.passkey', 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919');
-        $this->callbackUrl = (string) config('mpesa.callback_url', url('/api/mpesa/stk-callback'));
+        $rawCallback = (string) config('mpesa.callback_url', '');
+        if (empty($rawCallback) || str_contains($rawCallback, 'localhost')) {
+            $rawCallback = url('/api/mpesa/stk-callback');
+        }
+        // Safaricom strictly requires HTTPS for callback URL
+        if (str_starts_with($rawCallback, 'http://')) {
+            $rawCallback = 'https://' . substr($rawCallback, 7);
+        }
+        $this->callbackUrl = $rawCallback;
     }
 
     /**
@@ -92,6 +101,11 @@ class MpesaService
     {
         $clean = preg_replace('/[^0-9]/', '', $phone);
 
+        // Format 25407... / 25401... (when user inputs +254 07...)
+        if (str_starts_with($clean, '2540') && strlen($clean) === 13) {
+            return '254' . substr($clean, 4);
+        }
+
         // Format 07... or 01... into 2547... / 2541...
         if (str_starts_with($clean, '0') && (strlen($clean) === 10)) {
             return '254' . substr($clean, 1);
@@ -149,8 +163,8 @@ class MpesaService
         $password = base64_encode($this->shortcode . $this->passkey . $timestamp);
         $transactionType = config('mpesa.transaction_type', 'CustomerPayBillOnline');
 
-        // If in sandbox mode and developer keys are not yet configured, provide seamless sandbox simulation
-        if ($this->env === 'sandbox' && (empty($this->consumerKey) || empty($this->consumerSecret))) {
+        // If developer keys are not yet configured, provide seamless sandbox simulation
+        if (empty($this->consumerKey) || empty($this->consumerSecret)) {
             $checkoutRequestId = 'ws_CO_SBX_' . date('YmdHis') . '_' . rand(1000, 9999);
             $merchantRequestId = 'SANDBOX-' . uniqid();
 
@@ -178,7 +192,7 @@ class MpesaService
                 'checkout_request_id' => $checkoutRequestId,
                 'merchant_request_id' => $merchantRequestId,
                 'transaction_id' => $transaction->id,
-                'customer_message' => 'M-Pesa STK push prompt sent to ' . $formattedPhone . '. Please enter PIN on phone or click Test Approval.',
+                'customer_message' => 'STK push simulated for ' . $formattedPhone . '. (Sandbox mode: Use "Test Approval" to confirm payment, or add MPESA_CONSUMER_KEY & MPESA_CONSUMER_SECRET in .env for live Daraja push).',
             ];
         }
 
@@ -257,16 +271,12 @@ class MpesaService
     /**
      * Query status of an STK Push transaction.
      */
-    public function queryStkPushStatus(string $checkoutRequestId): array
+    public function queryStkPushStatus(string $checkoutRequestId, bool $applyStatus = true): array
     {
         if ($this->env === 'sandbox' && (empty($this->consumerKey) || empty($this->consumerSecret))) {
-            $transaction = MpesaTransaction::where('checkout_request_id', $checkoutRequestId)->first();
             return [
-                'success' => true,
-                'result_code' => $transaction?->result_code,
-                'result_desc' => $transaction?->result_desc ?? 'Sandbox mode active',
-                'transaction' => $transaction,
-                'raw' => ['status' => $transaction?->status],
+                'success' => false,
+                'message' => 'M-Pesa credentials are not configured. Payment cannot be verified.',
             ];
         }
 
@@ -293,7 +303,7 @@ class MpesaService
             // Find matching transaction
             $transaction = MpesaTransaction::where('checkout_request_id', $checkoutRequestId)->first();
 
-            if ($transaction && isset($data['ResultCode'])) {
+            if ($applyStatus && $transaction && isset($data['ResultCode'])) {
                 $resultCode = (int) $data['ResultCode'];
                 $resultDesc = $data['ResultDesc'] ?? '';
 
@@ -360,6 +370,10 @@ class MpesaService
         $resultCode = (int) ($stkCallback['ResultCode'] ?? -1);
         $resultDesc = (string) ($stkCallback['ResultDesc'] ?? 'No description provided');
 
+        if (!is_string($checkoutRequestId) || $checkoutRequestId === '') {
+            return ['status' => 'invalid_payload'];
+        }
+
         // Locate corresponding transaction record
         $transaction = MpesaTransaction::where('checkout_request_id', $checkoutRequestId)->first();
 
@@ -368,14 +382,26 @@ class MpesaService
                 'checkout_request_id' => $checkoutRequestId,
                 'merchant_request_id' => $merchantRequestId,
             ]);
+            return ['status' => 'transaction_not_found'];
+        }
 
-            // Create record if not found (e.g. initiated externally)
-            $transaction = new MpesaTransaction([
-                'merchant_request_id' => $merchantRequestId,
+        if (
+            $transaction->merchant_request_id
+            && is_string($merchantRequestId)
+            && !hash_equals((string) $transaction->merchant_request_id, $merchantRequestId)
+        ) {
+            return ['status' => 'transaction_mismatch'];
+        }
+
+        $verification = $this->queryStkPushStatus($checkoutRequestId, false);
+        if (
+            !($verification['success'] ?? false)
+            || (int) ($verification['result_code'] ?? -1) !== $resultCode
+        ) {
+            Log::warning('M-Pesa callback could not be verified against Safaricom.', [
                 'checkout_request_id' => $checkoutRequestId,
-                'phone_number' => 'N/A',
-                'amount' => 0,
             ]);
+            return ['status' => 'verification_failed'];
         }
 
         $transaction->result_code = $resultCode;
@@ -388,14 +414,15 @@ class MpesaService
 
             // Extract items from CallbackMetadata
             $items = $stkCallback['CallbackMetadata']['Item'] ?? [];
+            $callbackAmount = null;
             foreach ($items as $item) {
                 $name = $item['Name'] ?? '';
                 $value = $item['Value'] ?? null;
 
                 if ($name === 'MpesaReceiptNumber' && $value) {
                     $transaction->mpesa_receipt_number = (string) $value;
-                } elseif ($name === 'Amount' && $value) {
-                    $transaction->amount = (float) $value;
+                } elseif ($name === 'Amount' && is_numeric($value)) {
+                    $callbackAmount = (float) $value;
                 } elseif ($name === 'PhoneNumber' && $value) {
                     $transaction->phone_number = (string) $value;
                 } elseif ($name === 'TransactionDate' && $value) {
@@ -405,6 +432,10 @@ class MpesaService
                         $transaction->transaction_date = now();
                     }
                 }
+            }
+
+            if ($callbackAmount === null || round($callbackAmount, 2) !== round((float) $transaction->amount, 2)) {
+                return ['status' => 'amount_mismatch'];
             }
 
             $transaction->save();
@@ -449,13 +480,18 @@ class MpesaService
      */
     protected function markStaffingRequestPaid(MpesaTransaction $transaction): void
     {
-        $staffingRequest = StaffingRequest::find($transaction->staffing_request_id);
+        $processed = DB::transaction(function () use ($transaction): bool {
+            $staffingRequest = StaffingRequest::whereKey($transaction->staffing_request_id)
+                ->lockForUpdate()
+                ->first();
 
-        if (!$staffingRequest) {
-            return;
-        }
+            if (
+                !$staffingRequest
+                || in_array($staffingRequest->payment_status, ['paid', 'paid_to_admin', 'released_to_crew'], true)
+            ) {
+                return false;
+            }
 
-        DB::transaction(function () use ($staffingRequest, $transaction) {
             // Update request payment status
             $staffingRequest->update([
                 'payment_status' => 'paid_to_admin',
@@ -477,15 +513,43 @@ class MpesaService
                     }
                 }
             }
+
+            return true;
         });
 
-        // Send official payment receipt and payment confirmation email to client
+        if (!$processed) {
+            return;
+        }
+
+        $staffingRequest = StaffingRequest::findOrFail($transaction->staffing_request_id);
+
+        // Send official payment receipt and payment confirmation email & SMS to client
         $invoiceNo = 'INV-' . ($transaction->mpesa_receipt_number ?: ('AFR' . str_pad($staffingRequest->id, 5, '0', STR_PAD_LEFT)));
         EmailNotificationService::sendReceiptToClient($staffingRequest, $transaction->amount, $invoiceNo);
         EmailNotificationService::sendPaymentConfirmedToClient($staffingRequest, $transaction->amount);
+        SmsNotificationService::sendPaymentSuccessToClient(
+            $staffingRequest,
+            (float) $transaction->amount,
+            $transaction->mpesa_receipt_number ?: $invoiceNo
+        );
 
-        // Notify assigned crew that client deposit is secured
+        // Notify assigned crew via email & SMS that client deposit is secured in escrow
         EmailNotificationService::sendDepositSecuredToAllCrew($staffingRequest);
+
+        $assignments = $staffingRequest->assignments()->with('professional')->get();
+        if ($assignments->isNotEmpty()) {
+            $assignedCount = $assignments->count();
+            $perCrewPayout = round($transaction->amount / $assignedCount, 2);
+            foreach ($assignments as $assignment) {
+                if ($assignment->professional) {
+                    SmsNotificationService::sendDepositSecuredToCrew(
+                        $assignment->professional,
+                        $staffingRequest,
+                        $perCrewPayout
+                    );
+                }
+            }
+        }
     }
 
     /**
@@ -508,5 +572,46 @@ class MpesaService
             ->post($url, $payload);
 
         return $response->json();
+    }
+
+    /**
+     * Initiate M-Pesa B2C (Business to Customer) Direct Payout / Withdrawal
+     */
+    public function b2cDisbursement(string $phoneNumber, float $amount, string $remarks = 'Crew Gig Payout', ?string $occasion = null): array
+    {
+        $token = $this->getAccessToken();
+        $formattedPhone = $this->formatPhoneNumber($phoneNumber);
+        $url = "{$this->baseUrl}/mpesa/b2c/v1/paymentrequest";
+
+        $payload = [
+            'InitiatorName' => config('mpesa.b2c_initiator_name', 'testapi'),
+            'SecurityCredential' => config('mpesa.b2c_security_credential', ''),
+            'CommandID' => 'BusinessPayment',
+            'Amount' => round($amount),
+            'PartyA' => config('mpesa.b2c_shortcode', '600980'),
+            'PartyB' => $formattedPhone,
+            'Remarks' => substr($remarks, 0, 100),
+            'QueueTimeOutURL' => config('mpesa.b2c_timeout_url', url('/api/mpesa/b2c-timeout')),
+            'ResultURL' => config('mpesa.b2c_result_url', url('/api/mpesa/b2c-result')),
+            'Occasion' => $occasion ?: 'AfriCrew Payout',
+        ];
+
+        try {
+            $response = Http::withToken($token)
+                ->timeout(20)
+                ->post($url, $payload);
+
+            return [
+                'success' => $response->successful(),
+                'status' => $response->status(),
+                'data' => $response->json(),
+            ];
+        } catch (\Exception $e) {
+            Log::error('M-Pesa B2C Exception: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
+            ];
+        }
     }
 }

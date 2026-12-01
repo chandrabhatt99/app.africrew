@@ -14,7 +14,7 @@ class GoogleIdTokenVerifier
     public function verify(string $idToken, string $clientId): ?array
     {
         $response = Http::acceptJson()
-            ->timeout(5)
+            ->timeout(10)
             ->get('https://oauth2.googleapis.com/tokeninfo', [
                 'id_token' => $idToken,
             ]);
@@ -38,9 +38,20 @@ class GoogleIdTokenVerifier
         $emailVerified = filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $expiresAt = filter_var($claims['exp'] ?? null, FILTER_VALIDATE_INT);
 
+        $allowedClients = array_filter(array_unique([
+            $clientId,
+            (string) config('services.google.client_id'),
+            (string) env('GOOGLE_CLIENT_ID'),
+            (string) env('GOOGLE_ANDROID_CLIENT_ID'),
+            (string) env('GOOGLE_IOS_CLIENT_ID'),
+        ]));
+
+        $audience = (string) ($claims['aud'] ?? '');
+        $audMatch = in_array($audience, $allowedClients, true) || hash_equals($clientId, $audience);
+
         if (
             !in_array($issuer, ['accounts.google.com', 'https://accounts.google.com'], true)
-            || !hash_equals($clientId, (string) ($claims['aud'] ?? ''))
+            || !$audMatch
             || $subject === ''
             || !filter_var($email, FILTER_VALIDATE_EMAIL)
             || !$emailVerified

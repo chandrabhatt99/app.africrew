@@ -24,12 +24,13 @@ Route::redirect('/terms', '/terms-conditions', 301)->name('terms');
 Route::redirect('/privacy', '/privacy-policy', 301)->name('privacy');
 
 
-// Public Vetted Staff Catalog & Profiles (app.eventushers.com/crew/Patrick, /hire-staff/Patrick, /mycv.ac/Patrick, and /crew-select/...)
+// Public Vetted Staff Catalog & Profiles (africrew.com/username, /@username, /crew/username)
 Route::get('/crew', [ProfessionalController::class, 'publicIndex'])->name('crew.index');
-Route::get('/crew/{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.show');
+Route::get('/crew/{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.show.legacy');
 Route::get('/mycv.ac/{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.mycv.alias');
 Route::get('/mycv/{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.mycv.short');
 Route::get('/hire-staff/{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.show.alias');
+Route::get('/@{professional}', [ProfessionalController::class, 'publicShow'])->name('crew.handle');
 Route::get('/crew-select/{professional}', [StaffingRequestController::class, 'createForProfessional'])->name('crew.select');
 Route::post('/crew/{professional}/review', [ProfessionalController::class, 'storeReview'])->name('crew.review.store');
 Route::get('/categories/{category}/skills', [\App\Http\Controllers\Admin\SkillAdminController::class, 'getByCategory'])->name('categories.skills');
@@ -92,6 +93,11 @@ Route::get('/join-africrew', [ProfessionalController::class, 'create'])->name('c
 Route::post('/join-africrew', [ProfessionalController::class, 'store'])->name('crew.store');
 Route::redirect('/join-our-crew', '/join-africrew');
 Route::get('/api/check-username', [ProfessionalController::class, 'checkUsername'])->name('api.check-username');
+
+// Phone OTP Verification Routes for Registration (Crew & Client)
+Route::post('/auth/phone/send-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'sendRegistrationOtp'])->middleware('throttle:5,1')->name('auth.phone.sendOtp');
+Route::post('/auth/phone/verify-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'verifyRegistrationOtp'])->middleware('throttle:5,1')->name('auth.phone.verifyOtp');
+Route::post('/auth/phone/resend-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'resendRegistrationOtp'])->middleware('throttle:5,1')->name('auth.phone.resendOtp');
 
 // Staff Portal Login & Authentication
 Route::get('/staff/login', [StaffAuthController::class, 'showLogin'])->name('staff.login');
@@ -206,9 +212,13 @@ Route::prefix('professional')->name('professional.')->group(function () {
     Route::post('/referees/request-verification', [ProfessionalDashboardController::class, 'requestRefereeVerification'])->name('referees.request-verification');
     Route::post('/gallery/delete', [ProfessionalDashboardController::class, 'deleteGalleryPhoto'])->name('gallery.delete');
     Route::get('/shifts', [ProfessionalDashboardController::class, 'shifts'])->name('shifts');
+    Route::get('/my-gigs', [ProfessionalDashboardController::class, 'shifts'])->name('my-gigs');
+    Route::post('/availability', [ProfessionalDashboardController::class, 'updateAvailability'])->name('availability.update');
+    Route::get('/connect', [\App\Http\Controllers\MessageController::class, 'index'])->name('connect');
     Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('messages');
     Route::get('/message', [\App\Http\Controllers\MessageController::class, 'index'])->name('message');
     Route::get('/messages/fetch', [\App\Http\Controllers\MessageController::class, 'fetchLatest'])->name('messages.fetch');
+    Route::post('/messages/read', [\App\Http\Controllers\MessageController::class, 'markAsRead'])->name('messages.read');
     Route::post('/messages', [\App\Http\Controllers\MessageController::class, 'store'])->name('messages.send');
     Route::post('/messages/propose-price', [\App\Http\Controllers\MessageController::class, 'proposePrice'])->name('messages.proposePrice');
     Route::post('/messages/accept-price', [\App\Http\Controllers\MessageController::class, 'acceptPrice'])->name('messages.acceptPrice');
@@ -217,6 +227,7 @@ Route::prefix('professional')->name('professional.')->group(function () {
     Route::get('/notifications', [ProfessionalDashboardController::class, 'notifications'])->name('notifications');
     Route::patch('/jobs/{job}/status', [ProfessionalDashboardController::class, 'updateJobStatus'])->name('jobs.status');
     Route::get('/wallet', [ProfessionalDashboardController::class, 'wallet'])->name('wallet');
+    Route::get('/my-wallet', [ProfessionalDashboardController::class, 'wallet'])->name('my-wallet');
     Route::post('/wallet/withdraw', [ProfessionalDashboardController::class, 'storeWithdrawal'])->name('wallet.withdraw');
     Route::post('/payment-details', [ProfessionalDashboardController::class, 'updatePaymentDetails'])->name('payment-details.update');
     Route::get('/reviews', [ProfessionalDashboardController::class, 'reviewsTab'])->name('reviews');
@@ -226,11 +237,15 @@ Route::prefix('professional')->name('professional.')->group(function () {
 });
 
 // General In-App Messaging & Price Negotiation Routes
+Route::get('/connect', [\App\Http\Controllers\MessageController::class, 'index'])->name('connect');
 Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('messages');
 Route::get('/messages/fetch', [\App\Http\Controllers\MessageController::class, 'fetchLatest'])->name('messages.fetch');
+Route::post('/messages/read', [\App\Http\Controllers\MessageController::class, 'markAsRead'])->name('messages.read');
 Route::post('/messages', [\App\Http\Controllers\MessageController::class, 'store'])->name('messages.send');
 Route::post('/messages/propose-price', [\App\Http\Controllers\MessageController::class, 'proposePrice'])->name('messages.proposePrice');
 Route::post('/messages/accept-price', [\App\Http\Controllers\MessageController::class, 'acceptPrice'])->name('messages.acceptPrice');
+Route::get('/support', [\App\Http\Controllers\SupportTicketController::class, 'index'])->name('support');
+Route::post('/support', [\App\Http\Controllers\SupportTicketController::class, 'store'])->name('support.store');
 
 // Standalone Light-Themed User Creation Form
 use App\Http\Controllers\UserController;
@@ -274,9 +289,23 @@ Route::get('/symlink', function () {
 
 // Client & Admin Web M-Pesa Payment Routes
 Route::prefix('payments/mpesa')->name('mpesa.')->group(function () {
-    Route::post('/stk-push', [\App\Http\Controllers\MpesaController::class, 'stkPush'])->name('stk');
-    Route::get('/status/{checkoutRequestId}', [\App\Http\Controllers\MpesaController::class, 'checkStatus'])->name('status');
-    Route::post('/simulate-success', [\App\Http\Controllers\MpesaController::class, 'simulateSuccess'])->name('simulate');
-    Route::post('/simulate-failure', [\App\Http\Controllers\MpesaController::class, 'simulateFailure'])->name('simulateFailure');
+    Route::middleware(['auth', 'throttle:10,1'])->group(function () {
+        Route::post('/stk-push', [\App\Http\Controllers\MpesaController::class, 'stkPush'])->name('stk');
+        Route::get('/status/{checkoutRequestId}', [\App\Http\Controllers\MpesaController::class, 'checkStatus'])->name('status');
+    });
 });
+
+// Paystack Payment Routes (Card, Apple Pay, Bank, Mobile Money)
+Route::prefix('payments/paystack')->name('payments.paystack.')->group(function () {
+    Route::get('/callback', [\App\Http\Controllers\PaystackController::class, 'callback'])->name('callback');
+    Route::middleware('auth')->group(function () {
+        Route::post('/initialize', [\App\Http\Controllers\PaystackController::class, 'initialize'])->middleware('throttle:10,1')->name('initialize');
+        Route::get('/status/{reference}', [\App\Http\Controllers\PaystackController::class, 'status'])->name('status');
+    });
+});
+
+// Canonical Direct Profile URL: africrew.com/{username}
+Route::get('/{professional}', [ProfessionalController::class, 'publicShow'])
+    ->where('professional', '^(?!admin|api|client|professional|storage|images|css|js|build|terms|privacy|emails|contracts|referee|hire|join|users|messages|connect|support|symlink|payments|crew-select|categories|auth)[a-zA-Z0-9_\-]+$')
+    ->name('crew.show');
 
