@@ -787,6 +787,18 @@ class ProfessionalDashboardController extends Controller
             $data['other_cities'] = array_slice(array_values(array_unique(array_filter($data['other_cities']))), 0, 3);
         }
 
+        if (isset($data['social_links']) && is_array($data['social_links'])) {
+            $normalizedSocials = [];
+            foreach (array_keys(\App\Models\Professional::socialPlatforms()) as $platform) {
+                $rawVal = $data['social_links'][$platform] ?? ($platform === 'x' ? ($data['social_links']['twitter'] ?? '') : '');
+                $formattedUrl = \App\Models\Professional::formatSocialUrl($platform, is_string($rawVal) ? $rawVal : '');
+                if ($formattedUrl !== null) {
+                    $normalizedSocials[$platform] = $formattedUrl;
+                }
+            }
+            $data['social_links'] = $normalizedSocials;
+        }
+
         if (isset($request->availability_dates)) {
             $availInput = $request->availability_dates;
             if (is_string($availInput)) {

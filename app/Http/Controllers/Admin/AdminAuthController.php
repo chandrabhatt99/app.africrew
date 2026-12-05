@@ -13,10 +13,19 @@ class AdminAuthController extends Controller
     /**
      * Display the admin login view.
      */
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(Request $request): View|RedirectResponse
     {
-        if (Auth::check() && Auth::user()->is_admin) {
-            return redirect()->route('admin.dashboard');
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user->is_admin) {
+                return redirect()->route('admin.dashboard');
+            }
+            if ($user->role === 'client') {
+                return redirect()->route('client.dashboard');
+            }
+        }
+        if ($request->session()->has('professional_id')) {
+            return redirect()->route('professional.dashboard');
         }
 
         return view('admin.login');

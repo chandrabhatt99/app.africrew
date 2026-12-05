@@ -4,19 +4,45 @@
 <div class="bg-slate-50 min-h-screen py-10 px-4 sm:px-6">
     <div class="max-w-4xl mx-auto space-y-6">
         
+        @php
+            $backPortalUrl = session('professional_id')
+                ? route('professional.dashboard')
+                : (auth()->check() && auth()->user()->is_admin
+                    ? route('admin.dashboard')
+                    : (auth()->check() && auth()->user()->role === 'client'
+                        ? route('client.dashboard')
+                        : url('/')));
+            $backPortalLabel = session('professional_id')
+                ? '← Back to Crew Dashboard'
+                : (auth()->check() && auth()->user()->role === 'client'
+                    ? '← Back to Client Dashboard'
+                    : '← Back to Portal');
+        @endphp
+
         <!-- Header Controls -->
         <div class="flex items-center justify-between">
-            <a href="javascript:history.back()" class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
-                ← Back to Portal
+            <a href="{{ $backPortalUrl }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 flex items-center gap-1">
+                {{ $backPortalLabel }}
             </a>
-            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 text-amber-400 font-bold text-xs hover:bg-slate-800 shadow-sm flex items-center gap-2">
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 shadow-sm flex items-center gap-2 cursor-pointer">
                 🖨️ Print / Save PDF Agreement
             </button>
         </div>
 
         @if(session('success'))
-            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs">
-                ✓ {{ session('success') }}
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-xs space-y-2">
+                <div>✓ {{ session('success') }}</div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    @if(session('professional_id'))
+                        <a href="{{ route('professional.dashboard') }}" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px]">
+                            Next: Go to My Gigs & Dashboard →
+                        </a>
+                    @elseif(auth()->check() && auth()->user()->role === 'client')
+                        <a href="{{ route('client.dashboard') }}#payment-section" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px]">
+                            Next: Proceed to Escrow Payment →
+                        </a>
+                    @endif
+                </div>
             </div>
         @endif
 
@@ -307,10 +333,20 @@
                 <div class="space-y-3">
                     <h4 class="text-xs font-black uppercase text-slate-500">CREW MEMBER EXECUTION</h4>
                     @if($contract->crew_signed_at)
-                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-1">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
                             <div class="font-serif italic text-lg font-bold text-emerald-950">{{ $contract->crew_signature }}</div>
                             <div class="text-[10px] text-emerald-700 font-semibold">Digitally Signed on {{ $contract->crew_signed_at->format('M j, Y g:i A') }}</div>
                             <div class="text-[9px] text-emerald-600 font-mono">IP & Electronic Acceptance Recorded</div>
+                            <div class="pt-2 border-t border-emerald-200 space-y-2">
+                                <p class="text-[11px] text-emerald-900 font-semibold leading-snug m-0">
+                                    The client has been informed of your acceptance, and we will keep reminding them to secure you by making a payment.
+                                </p>
+                                @if(session('professional_id'))
+                                    <a href="{{ route('professional.dashboard') }}" class="w-full inline-block text-center py-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs rounded-xl shadow-xs transition-all">
+                                        Back to My Dashboard →
+                                    </a>
+                                @endif
+                            </div>
                         </div>
                     @else
                         <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center space-y-3">

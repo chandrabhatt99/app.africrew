@@ -6,76 +6,87 @@
 @endphp
 <div class="space-y-6 pb-16">
 
-    <!-- Success Flash Alert (Lookbook Gradient Pill) -->
+    <!-- Dynamic Local Time Greeting -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+        <div>
+            <h1 class="text-lg sm:text-xl font-black text-slate-950 tracking-tight">
+                <span id="client-time-greeting">Welcome back</span>, {{ $user->name ?: 'Client' }}
+            </h1>
+            <p class="text-xs text-slate-500 font-medium">Here is an overview of your bookings, shifts, and crew activity.</p>
+        </div>
+        <a href="{{ route('client.profile') }}" class="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors">
+            <span>Profile Settings</span>
+            <span>→</span>
+        </a>
+    </div>
+
+    <!-- Success Flash Alert -->
     @if(session('success'))
-        <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-50 border border-emerald-300 text-emerald-950 text-sm font-bold flex items-center gap-2.5 shadow-xs">
+        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-sm font-bold flex items-center gap-2.5 shadow-xs">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>{{ session('success') }}</span>
         </div>
     @endif
 
-    <!-- Hero Lookbook Showcase Banner (VIP Client Account Capsule) -->
-    <section class="bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-950/20 border border-amber-500/30 relative overflow-hidden">
-        <!-- Ambient lookbook glow effects -->
-        <div class="absolute -top-24 -right-24 w-96 h-96 bg-gradient-to-bl from-amber-500/20 via-orange-500/10 to-transparent rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-24 w-80 h-80 bg-gradient-to-tr from-indigo-500/15 via-purple-500/5 to-transparent rounded-full blur-3xl pointer-events-none"></div>
+    <!-- Hero Company Overview Banner -->
+    <section class="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 text-white rounded-3xl p-6 sm:p-7 shadow-xl shadow-slate-950/15 border border-slate-800 relative overflow-hidden">
+        <div class="absolute -top-24 -right-24 w-96 h-96 bg-gradient-to-bl from-indigo-500/15 via-sky-500/10 to-transparent rounded-full blur-3xl pointer-events-none"></div>
 
-        <div class="flex flex-col lg:flex-row lg:items-center gap-6 relative z-10">
-            <!-- Client Identity Card -->
-            <div class="flex items-center gap-4 lg:w-1/3">
-                @if($user->avatar)
-                    <div class="p-1 rounded-2xl bg-gradient-to-tr from-amber-400 via-amber-200 to-orange-500 shadow-lg shadow-amber-500/25 shrink-0">
-                        <img src="{{ $user->avatar }}" alt="{{ $user->name }}" class="w-16 h-16 rounded-xl object-cover">
+        <div class="space-y-5 relative z-10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <!-- Client Identity -->
+                <div class="flex items-center gap-4">
+                    <a href="{{ route('client.profile') }}" title="Edit Profile Settings" class="shrink-0">
+                        @if($user->avatar)
+                            <img src="{{ $user->avatar }}" alt="{{ $user->name }}" class="w-14 h-14 rounded-2xl object-cover border-2 border-white/20 shadow-lg">
+                        @else
+                            <div class="w-14 h-14 rounded-2xl bg-white/10 border border-white/20 text-white font-black flex items-center justify-center text-xl shadow-lg">
+                                {{ strtoupper(substr($user->company_name ?: $user->name ?: 'C', 0, 1)) }}
+                            </div>
+                        @endif
+                    </a>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight">{{ $user->company_name ?: $user->name ?: 'Client Account' }}</h2>
+                            <span class="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-slate-200 text-[10px] font-bold uppercase tracking-wider">
+                                Client Portal
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2.5 flex-wrap mt-0.5">
+                            <p class="text-xs text-slate-400 font-medium">{{ $user->email }}</p>
+                            @if($user->auth_provider)
+                                <span class="inline-flex px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                                    ✓ {{ ucfirst($user->auth_provider) }}
+                                </span>
+                            @endif
+                        </div>
                     </div>
-                @else
-                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-black flex items-center justify-center text-2xl shadow-lg shadow-amber-500/25 shrink-0">
-                        {{ strtoupper(substr($user->name ?: 'C', 0, 1)) }}
-                    </div>
-                @endif
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-xl sm:text-2xl font-black text-white tracking-tight">{{ $user->name ?: 'Client Account' }}</h2>
-                        <span class="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400/20 to-orange-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 shadow-xs">
-                            ✨ Lookbook VIP Client
-                        </span>
-                    </div>
-                    <p class="text-xs text-slate-400 font-medium break-all mt-0.5">{{ $user->email }}</p>
-                    @if($user->auth_provider)
-                        <span class="inline-flex mt-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-extrabold">
-                            ✓ Connected via {{ ucfirst($user->auth_provider) }}
-                        </span>
-                    @endif
                 </div>
+
+                <a href="{{ route('crew.index') }}" class="self-start sm:self-center px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-xs font-black shadow-sm transition-all whitespace-nowrap">
+                    + Explore & Hire Crew →
+                </a>
             </div>
 
-            <!-- Sleek Glassmorphism Profile Update Form -->
-            <form method="POST" action="{{ route('client.profile.update') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 flex-1 relative z-10">
-                @csrf
-                <div>
-                    <label for="client-profile-name" class="block text-[11px] font-bold text-amber-200/80 mb-1">Full Name</label>
-                    <input id="client-profile-name" type="text" name="name" value="{{ old('name', $user->name) }}" required maxlength="255"
-                        class="w-full bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:border-amber-400 focus:bg-white/[0.14] outline-none transition-all">
+            <!-- Repurposed Company Details Grid (Full Width, No Truncation) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+                <div class="bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Company</span>
+                    <span class="block text-xs sm:text-sm font-extrabold text-white mt-0.5">{{ $user->company_name ?: $user->name ?: 'Not set' }}</span>
                 </div>
-                <div>
-                    <label for="client-profile-phone" class="block text-[11px] font-bold text-amber-200/80 mb-1">Phone Number</label>
-                    <input id="client-profile-phone" type="tel" name="phone" value="{{ old('phone', $user->phone) }}" maxlength="50"
-                        class="w-full bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:border-amber-400 focus:bg-white/[0.14] outline-none transition-all">
+                <div class="bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Industry</span>
+                    <span class="block text-xs sm:text-sm font-extrabold text-white mt-0.5">{{ $user->industry ?: 'Events & Production' }}</span>
                 </div>
-                <div class="sm:col-span-2 lg:col-span-1">
-                    <label for="client-profile-company" class="block text-[11px] font-bold text-amber-200/80 mb-1">Company / Organization</label>
-                    <input id="client-profile-company" type="text" name="company_name" value="{{ old('company_name', $user->company_name) }}" maxlength="255"
-                        class="w-full bg-white/[0.08] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-400 focus:border-amber-400 focus:bg-white/[0.14] outline-none transition-all">
+                <div class="bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Contact Person</span>
+                    <span class="block text-xs sm:text-sm font-extrabold text-white mt-0.5">{{ $user->name ?: 'Not set' }}</span>
                 </div>
-                <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-between pt-1">
-                    <a href="{{ route('crew.index') }}" class="inline-flex items-center gap-1.5 text-xs font-black text-amber-400 hover:text-amber-300 transition-colors">
-                        <span>+ Explore & Hire Event Crew</span>
-                        <span>→</span>
-                    </a>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 text-xs font-black shadow-lg shadow-amber-500/25 transition-all transform hover:-translate-y-0.5 cursor-pointer">
-                        Save Profile
-                    </button>
+                <div class="bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Location</span>
+                    <span class="block text-xs sm:text-sm font-extrabold text-white mt-0.5">{{ $user->location ?: 'Nairobi, Kenya' }}</span>
                 </div>
-            </form>
+            </div>
         </div>
     </section>
 
@@ -120,8 +131,8 @@
                 <div class="text-[10px] sm:text-xs font-extrabold text-indigo-900 group-hover:text-indigo-950 uppercase tracking-wider transition-colors">
                     Total Bookings
                 </div>
-                <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-black text-base flex items-center justify-center shadow-md shadow-indigo-500/25 group-hover:scale-110 transition-transform">
-                    📋
+                <span class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
                 </span>
             </div>
             <div class="text-3xl sm:text-4xl font-black text-slate-950 mt-2">
@@ -145,8 +156,8 @@
                 <div class="text-[10px] sm:text-xs font-extrabold text-amber-900 group-hover:text-amber-950 uppercase tracking-wider transition-colors">
                     Active / New Shifts
                 </div>
-                <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950 font-black text-base flex items-center justify-center shadow-md shadow-amber-500/30 group-hover:scale-110 transition-transform">
-                    ⚡
+                <span class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center shadow-md shadow-sky-500/20 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                 </span>
             </div>
             <div class="text-3xl sm:text-4xl font-black text-amber-600 mt-2">
@@ -170,8 +181,8 @@
                 <div class="text-[10px] sm:text-xs font-extrabold text-emerald-900 group-hover:text-emerald-950 uppercase tracking-wider transition-colors">
                     Completed Events
                 </div>
-                <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black text-base flex items-center justify-center shadow-md shadow-emerald-500/25 group-hover:scale-110 transition-transform">
-                    📁
+                <span class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </span>
             </div>
             <div class="text-3xl sm:text-4xl font-black text-emerald-600 mt-2">
@@ -195,8 +206,8 @@
                 <div class="text-[10px] sm:text-xs font-extrabold text-amber-200/80 group-hover:text-amber-300 uppercase tracking-wider transition-colors">
                     Payments & Budget
                 </div>
-                <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black text-base flex items-center justify-center shadow-md shadow-amber-500/40 group-hover:scale-110 transition-transform">
-                    💳
+                <span class="w-11 h-11 rounded-2xl bg-white/10 text-white border border-white/15 flex items-center justify-center shadow-md group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                 </span>
             </div>
             <div class="text-2xl sm:text-3xl font-black bg-gradient-to-r from-white via-amber-100 to-amber-400 bg-clip-text text-transparent mt-2 tracking-tight">
@@ -224,57 +235,81 @@
     <!-- Navigation Tabs & Content Container -->
     <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-3xl p-4 sm:p-6 shadow-sm space-y-6">
         
-        <!-- Tab Headers (Lookbook Capsule Nav) -->
-        <div class="flex items-center gap-2 border-b border-slate-200/80 pb-4 overflow-x-auto custom-scrollbar text-xs font-black">
-            <button type="button" onclick="switchClientTab('all-bookings')" id="tab-all-bookings" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-amber-300 border border-amber-500/40 shadow-lg shadow-amber-500/10 shrink-0 transition-all flex items-center gap-1.5">
-                📋 Total Bookings ({{ $requests->count() }})
+        <!-- Tab Headers -->
+        <div class="flex items-center gap-2.5 border-b border-slate-200/80 pb-4 overflow-x-auto custom-scrollbar text-xs font-bold">
+            <button type="button" onclick="switchClientTab('all-bookings')" id="tab-all-bookings" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-900 text-white border border-slate-900 shadow-sm shrink-0 transition-all flex items-center gap-2 cursor-pointer">
+                Total Bookings ({{ $requests->count() }})
             </button>
-            <button type="button" onclick="switchClientTab('new-bookings')" id="tab-new-bookings" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5">
-                ⚡ New / Active ({{ $newRequests->count() }})
+            <button type="button" onclick="switchClientTab('new-bookings')" id="tab-new-bookings" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer">
+                Active ({{ $newRequests->count() }})
             </button>
-            <button type="button" onclick="switchClientTab('old-bookings')" id="tab-old-bookings" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5">
-                📁 Past / Old Bookings ({{ $oldRequests->count() }})
+            <button type="button" onclick="switchClientTab('old-bookings')" id="tab-old-bookings" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer">
+                Past ({{ $oldRequests->count() }})
             </button>
-            <button type="button" onclick="switchClientTab('payments')" id="tab-payments" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5">
-                💳 Payments & Invoices
+            <button type="button" onclick="switchClientTab('payments')" id="tab-payments" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer">
+                Payments & Invoices
             </button>
-            <button type="button" onclick="switchClientTab('reports')" id="tab-reports" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5">
-                📊 Event Reports
+            <button type="button" onclick="switchClientTab('reports')" id="tab-reports" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer">
+                Reports
             </button>
-            <button type="button" onclick="switchClientTab('favorites')" id="tab-favorites" class="client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5">
-                ❤️ Saved Crew ({{ isset($favorites) ? $favorites->count() : 0 }})
+            <button type="button" onclick="switchClientTab('favorites')" id="tab-favorites" class="client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer">
+                Saved Crew ({{ isset($favorites) ? $favorites->count() : 0 }})
             </button>
         </div>
 
-        <!-- TAB 1: TOTAL BOOKINGS LIST -->
+        <!-- TAB 1: TOTAL BOOKINGS LIST (Max 2 preview cards on home) -->
         <div id="content-all-bookings" class="client-tab-content space-y-6">
-            @forelse($requests as $req)
+            @forelse($requests->take(2) as $req)
                 @include('client.partials.booking-card', ['req' => $req])
             @empty
                 @include('client.partials.empty-state')
             @endforelse
+            @if($requests->count() > 0)
+                <div class="pt-2 flex justify-center">
+                    <a href="{{ route('client.section', 'all-bookings') }}" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition-all inline-flex items-center gap-2">
+                        <span>View More ({{ $requests->count() }} Total)</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            @endif
         </div>
 
-        <!-- TAB 2: NEW / ACTIVE BOOKINGS -->
+        <!-- TAB 2: NEW / ACTIVE BOOKINGS (Max 2 preview cards on home) -->
         <div id="content-new-bookings" class="client-tab-content hidden space-y-6">
-            @forelse($newRequests as $req)
+            @forelse($newRequests->take(2) as $req)
                 @include('client.partials.booking-card', ['req' => $req])
             @empty
-                <div class="text-center py-12 bg-gradient-to-br from-slate-50 via-slate-50 to-amber-50/20 rounded-3xl border border-slate-200/90 p-6 text-xs text-slate-500 font-semibold">
+                <div class="text-center py-12 bg-slate-50 rounded-3xl border border-slate-200/90 p-6 text-xs text-slate-500 font-semibold">
                     No active or pending event requests found.
                 </div>
             @endforelse
+            @if($newRequests->count() > 0)
+                <div class="pt-2 flex justify-center">
+                    <a href="{{ route('client.section', 'new-bookings') }}" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition-all inline-flex items-center gap-2">
+                        <span>View More ({{ $newRequests->count() }} Active)</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            @endif
         </div>
 
-        <!-- TAB 3: OLD / PAST BOOKINGS -->
+        <!-- TAB 3: OLD / PAST BOOKINGS (Max 2 preview cards on home) -->
         <div id="content-old-bookings" class="client-tab-content hidden space-y-6">
-            @forelse($oldRequests as $req)
+            @forelse($oldRequests->take(2) as $req)
                 @include('client.partials.booking-card', ['req' => $req])
             @empty
-                <div class="text-center py-12 bg-gradient-to-br from-slate-50 via-slate-50 to-amber-50/20 rounded-3xl border border-slate-200/90 p-6 text-xs text-slate-500 font-semibold">
+                <div class="text-center py-12 bg-slate-50 rounded-3xl border border-slate-200/90 p-6 text-xs text-slate-500 font-semibold">
                     No completed past bookings yet.
                 </div>
             @endforelse
+            @if($oldRequests->count() > 0)
+                <div class="pt-2 flex justify-center">
+                    <a href="{{ route('client.section', 'old-bookings') }}" class="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm transition-all inline-flex items-center gap-2">
+                        <span>View More ({{ $oldRequests->count() }} Past)</span>
+                        <span>→</span>
+                    </a>
+                </div>
+            @endif
         </div>
 
         <!-- TAB 4: PAYMENTS & INVOICES -->
@@ -450,12 +485,12 @@
 function switchClientTab(tabId) {
     // Reset top tab buttons
     document.querySelectorAll('.client-tab-btn').forEach(btn => {
-        btn.className = 'client-tab-btn px-4.5 py-2.5 rounded-2xl bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-transparent flex items-center gap-1.5';
+        btn.className = 'client-tab-btn px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-950 shrink-0 transition-all border border-slate-200/60 flex items-center gap-2 cursor-pointer';
     });
 
     // Reset sidebar subtabs
     document.querySelectorAll('.client-sidebar-subtab').forEach(sub => {
-        sub.classList.remove('bg-gradient-to-r', 'from-amber-400', 'via-amber-500', 'to-amber-600', 'text-slate-950', 'font-black', 'shadow-xs');
+        sub.classList.remove('bg-slate-900', 'text-white', 'font-bold', 'shadow-xs', 'bg-gradient-to-r', 'from-amber-400', 'via-amber-500', 'to-amber-600', 'text-slate-950', 'font-black');
         sub.classList.add('text-slate-600');
     });
 
@@ -464,24 +499,24 @@ function switchClientTab(tabId) {
         c.classList.add('hidden');
     });
 
-    // Activate active top tab with Lookbook Obsidian-Gold gradient
+    // Activate active top tab cleanly (white text on dark pill)
     const activeTabBtn = document.getElementById('tab-' + tabId);
     if (activeTabBtn) {
-        activeTabBtn.className = 'client-tab-btn px-4.5 py-2.5 rounded-2xl bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-amber-300 border border-amber-500/40 shadow-lg shadow-amber-500/10 shrink-0 transition-all flex items-center gap-1.5';
+        activeTabBtn.className = 'client-tab-btn px-5 py-2.5 rounded-xl bg-slate-900 text-white border border-slate-900 shadow-sm shrink-0 transition-all flex items-center gap-2 cursor-pointer';
     }
 
     // Activate active sidebar subtab
     const activeSubtab = document.getElementById('sidebar-subtab-' + tabId);
     if (activeSubtab) {
         activeSubtab.classList.remove('text-slate-600');
-        activeSubtab.classList.add('bg-gradient-to-r', 'from-amber-400', 'via-amber-500', 'to-amber-600', 'text-slate-950', 'font-black', 'shadow-xs');
+        activeSubtab.classList.add('bg-slate-900', 'text-white', 'font-bold', 'shadow-xs');
     }
 
     // Activate active mobile drawer subtab if present
     const activeMobileSubtab = document.getElementById('mobile-sidebar-subtab-' + tabId);
     if (activeMobileSubtab) {
         activeMobileSubtab.classList.remove('text-slate-600');
-        activeMobileSubtab.classList.add('bg-gradient-to-r', 'from-amber-400', 'via-amber-500', 'to-amber-600', 'text-slate-950', 'font-black', 'shadow-xs');
+        activeMobileSubtab.classList.add('bg-slate-900', 'text-white', 'font-bold', 'shadow-xs');
     }
 
     // Show active content
@@ -1135,5 +1170,12 @@ function confirmCancelBooking(requestId, eventName) {
         }
     });
 }
+
+(function () {
+    const el = document.getElementById('client-time-greeting');
+    if (!el) return;
+    const hr = new Date().getHours();
+    el.textContent = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
+})();
 </script>
 @endsection

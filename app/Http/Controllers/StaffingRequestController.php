@@ -90,18 +90,54 @@ class StaffingRequestController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if (!$request->filled('event_date') && $request->filled('event_from_date')) {
+            $fromRaw = trim((string) $request->input('event_from_date'));
+            $toRaw = trim((string) $request->input('event_to_date', $fromRaw));
+            $request->merge([
+                'event_date' => ($toRaw && $toRaw !== $fromRaw) ? ($fromRaw . ' - ' . $toRaw) : $fromRaw,
+            ]);
+        }
+
         // Pre-normalize event_date if passed as range string e.g. "18 Oct 2026 - 20 Oct 2026 (3 Days)"
         if ($request->filled('event_date')) {
             $rawDate = (string) $request->input('event_date');
             $cleanDate = trim(preg_replace('/\s*\(.*?\)/', '', $rawDate));
             if (str_contains($cleanDate, ' - ')) {
-                $parts = explode(' - ', $cleanDate);
+                $parts = explode(' - ', $cleanDate, 2);
                 $start = strtotime(trim($parts[0]));
-                $end = strtotime(trim($parts[1]));
-                if ($start) {
+                $end = isset($parts[1]) ? strtotime(trim($parts[1])) : false;
+                if ($start && $end) {
+                    $startDate = date('Y-m-d', $start);
+                    $endDate = date('Y-m-d', $end);
+                    $dates = [];
+
+                    for ($date = $start; $date <= $end; $date = strtotime('+1 day', $date)) {
+                        $dates[] = date('Y-m-d', $date);
+                    }
+
+                    if (!$dates) {
+                        $dates = [$startDate, $endDate];
+                    }
+
                     $request->merge([
-                        'event_date' => date('Y-m-d', $start),
-                        'dates' => [date('Y-m-d', $start), $end ? date('Y-m-d', $end) : date('Y-m-d', $start)],
+                        'event_date' => $startDate,
+                        'dates' => $dates,
+                    ]);
+                }
+            } elseif (preg_match('/^\d{1,2}\s+[A-Za-z]{3}\s+\d{4}(?:,\s*\d{1,2}\s+[A-Za-z]{3}\s+\d{4})+$/', $cleanDate)) {
+                $selectedDates = [];
+                foreach (explode(',', $cleanDate) as $date) {
+                    $time = strtotime(trim($date));
+                    if ($time) {
+                        $selectedDates[] = date('Y-m-d', $time);
+                    }
+                }
+
+                $selectedDates = array_values(array_unique($selectedDates));
+                if ($selectedDates) {
+                    $request->merge([
+                        'event_date' => $selectedDates[0],
+                        'dates' => $selectedDates,
                     ]);
                 }
             } else {
@@ -114,6 +150,15 @@ class StaffingRequestController extends Controller
             }
         }
 
+        if (Auth::check()) {
+            $user = Auth::user();
+            $request->merge([
+                'full_name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone ?: $request->input('phone'),
+            ]);
+        }
+
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'company_name' => ['nullable', 'string', 'max:150'],
@@ -123,8 +168,9 @@ class StaffingRequestController extends Controller
             'event_type' => ['nullable', 'string', 'max:150'],
             'category' => ['required', 'string', 'max:100'],
             'staff_count' => ['required', 'integer', 'min:1', 'max:10000'],
-            'event_date' => ['required', 'date', 'after_or_equal:today'],
+            'event_date' => ['required', 'date', 'after:today'],
             'dates' => ['nullable', 'array'],
+            'dates.*' => ['date', 'after_or_equal:event_date'],
             'shift_duration' => ['nullable', 'string'],
             'start_time' => ['nullable', 'string'],
             'end_time' => ['nullable', 'string'],

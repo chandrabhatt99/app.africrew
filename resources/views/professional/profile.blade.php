@@ -9,13 +9,27 @@
     .animate-v4-shimmer {
         animation: v4Shimmer 1.8s infinite;
     }
+    .scrollbar-none {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    .scrollbar-none::-webkit-scrollbar {
+        display: none;
+    }
+    #profile-main-form > .tab-view-content {
+        border-top: 0;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+        box-shadow: none;
+        margin-top: 0 !important;
+    }
 </style>
 
 
-<div class="max-w-5xl mx-auto space-y-6 sm:space-y-8 pb-16 px-2 sm:px-0">
+<div class="max-w-6xl mx-auto space-y-0 pb-16 px-2 sm:px-0">
 
     <!-- Compact Profile Header Area -->
-    <div class="bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm">
+    <div class="relative z-10 bg-white border-x border-t border-slate-200/80 rounded-t-3xl sm:rounded-t-[2rem] overflow-hidden shadow-[0_18px_50px_-24px_rgba(15,23,42,0.28)] ring-1 ring-white/70">
 
         <!-- Full-Width Customizable Cover Banner with Direct Camera/Edit Button & Progress Bar -->
                 <!-- Full-Width Customizable Cover Banner with Direct Camera/Edit Button & Themes Popover -->
@@ -23,12 +37,14 @@
             $isGradient = str_starts_with($professional->cover_photo ?? '', 'linear-gradient') || !empty($professional->cover_gradient);
             $coverGradient = $professional->cover_gradient ?: ($isGradient ? $professional->cover_photo : '');
             $coverUrl = (!$isGradient && $professional->cover_photo) ? get_storage_url($professional->cover_photo) : asset('images/hero_event_ushers.jpg');
+            $completionPct = min(100, max(0, $professional->completion_percentage));
         @endphp
-        <div id="header-cover-container" onclick="openPhotoActionModal('cover')" class="relative h-36 sm:h-52 overflow-hidden group cursor-pointer select-none {{ $isGradient ? '' : 'bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950' }}"
+        <div id="header-cover-container" onclick="openPhotoActionModal('cover')" class="relative h-40 sm:h-56 lg:h-64 overflow-hidden group cursor-pointer select-none {{ $isGradient ? '' : 'bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950' }}"
             style="{{ $isGradient ? 'background: ' . $coverGradient . ';' : '' }}" title="Click to view or change cover photo">
             <img id="header-cover-img" src="{{ $coverUrl }}" alt="Cover Banner"
                 class="w-full h-full object-cover opacity-85 group-hover:scale-[1.01] transition-all duration-300 {{ $isGradient ? 'hidden' : '' }}">
-            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-r from-slate-950/35 via-transparent to-rose-950/20 pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none"></div>
 
             <!-- Hover Cue Overlay -->
             <div class="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
@@ -53,7 +69,7 @@
             <div class="absolute top-3 right-3 flex items-center gap-2 z-10" onclick="event.stopPropagation()">
                 <!-- Preset Themes Dropdown -->
                 <div class="relative">
-                    <button type="button" onclick="event.stopPropagation(); toggleCoverThemeMenu()" class="bg-black/60 hover:bg-black/80 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/20 backdrop-blur-md cursor-pointer transition-all flex items-center gap-1.5 shadow-md">
+                    <button type="button" onclick="event.stopPropagation(); toggleCoverThemeMenu()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-4 py-2 rounded-full border border-white/35 backdrop-blur-xl cursor-pointer transition-all flex items-center gap-1.5 shadow-lg shadow-slate-950/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
                         <span>🎨</span> <span>Themes</span>
                     </button>
                     <!-- Themes Popover -->
@@ -87,7 +103,7 @@
                 </div>
 
                 <!-- Visible Camera/Edit Cover Button -> Opens Action Modal (View & Upload Options) -->
-                <button type="button" onclick="event.stopPropagation(); openPhotoActionModal('cover')" class="bg-black/60 hover:bg-black/80 text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-white/20 backdrop-blur-md cursor-pointer transition-all flex items-center gap-1.5 shadow-md hover:scale-105 active:scale-95" title="View or change cover photo">
+                <button type="button" onclick="event.stopPropagation(); openPhotoActionModal('cover')" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-4 py-2 rounded-full border border-white/35 backdrop-blur-xl cursor-pointer transition-all flex items-center gap-1.5 shadow-lg shadow-slate-950/10 hover:-translate-y-0.5 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" title="View or change cover photo">
                     <span>📷</span> <span>Edit Cover</span>
                 </button>
             </div>
@@ -98,11 +114,11 @@
         <input type="file" id="header-avatar-input" name="header_avatar_file" accept="image/*" class="hidden" onchange="uploadHeaderAvatar(this)">
 
         <!-- Hero Avatar & User Info Header -->
-        <div class="p-4 sm:p-6 relative -mt-8 sm:-mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 border-b border-slate-100">
+        <div class="p-4 sm:p-6 lg:p-8 relative -mt-8 sm:-mt-12 flex flex-col xl:flex-row items-center justify-between gap-5 sm:gap-6 xl:gap-8 border-b border-slate-100">
 
-            <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left w-full sm:w-auto">
+            <div class="flex flex-col sm:flex-row items-center gap-4 sm:gap-5 text-center sm:text-left w-full xl:flex-1 min-w-0">
                 <!-- Overlapping Circular Avatar with Camera Button & Circular Progress Ring -->
-                <div id="avatar-container" onclick="openPhotoActionModal('avatar')" class="relative shrink-0 group cursor-pointer select-none" title="Click to view or change profile photo">
+                <div id="avatar-container" onclick="openPhotoActionModal('avatar')" class="relative shrink-0 group cursor-pointer select-none p-1 rounded-full shadow-xl shadow-orange-900/15" style="background: var(--africrew-brand-gradient);" title="Click to view or change profile photo">
                     @php
                         $avatarUrl = $professional->profile_photo_url;
                     @endphp
@@ -125,7 +141,7 @@
                     </div>
 
                     <!-- Circular Progress Ring / Skeleton Loader Overlay -->
-                    <div id="avatar-upload-overlay" class="absolute inset-0 rounded-full bg-black/75 backdrop-blur-xs hidden flex flex-col items-center justify-center z-20">
+                    <div id="avatar-upload-overlay" class="absolute inset-0 rounded-full bg-black/75 backdrop-blur-xs hidden flex flex-col items-center justify-center z-10">
                         <div class="relative w-12 h-12 flex items-center justify-center">
                             <svg class="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
                                 <path class="text-white/20" stroke-width="3" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
@@ -136,27 +152,27 @@
                     </div>
 
                     <!-- Camera Edit Button Badge -> Opens Action Modal (View & Upload Options) -->
-                    <button type="button" onclick="event.stopPropagation(); openPhotoActionModal('avatar')" class="absolute bottom-0 right-0 bg-amber-500 hover:bg-amber-600 text-slate-950 p-2 rounded-full border-2 border-white shadow-lg cursor-pointer transition-transform hover:scale-110 flex items-center justify-center z-20" title="View or change profile photo">
+                    <button type="button" onclick="event.stopPropagation(); openPhotoActionModal('avatar')" class="absolute bottom-0 right-0 bg-amber-500 hover:bg-amber-600 text-slate-950 p-2 rounded-full border-2 border-white shadow-lg cursor-pointer transition-transform hover:scale-110 flex items-center justify-center z-10" title="View or change profile photo">
                         📷
                     </button>
                 </div>
 
                 <!-- User Name, Category & Pipeline Status Badge -->
-                <div class="space-y-1 text-center sm:text-left">
+                <div class="space-y-1 text-center sm:text-left sm:translate-y-6">
                     @php
                         $formattedFullName = ucwords(mb_strtolower($professional->full_name ?: ($professional->username ?? 'Crew Member')));
                     @endphp
-                    <div class="flex items-center justify-center sm:justify-start flex-wrap gap-2">
-                        <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                    <div class="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                        <h1 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
                             {{ $formattedFullName }}
                         </h1>
-                        <span class="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 border border-amber-500/20">
+                        <span class="inline-flex max-w-full items-center gap-1 whitespace-nowrap text-[10px] font-black uppercase px-3 py-1 rounded-full bg-orange-50 text-orange-800 border border-orange-200 shadow-sm">
                             ⚡ {{ strtoupper($professional->category ?? 'Event Crew') }}
                         </span>
                     </div>
 
                     <!-- Pipeline Status Pipeline Badge -->
-                    <div class="flex items-center justify-center sm:justify-start gap-2 pt-0.5">
+                    <div class="flex items-center justify-center sm:justify-start flex-wrap gap-2 pt-1">
                         <span class="text-[11px] font-bold text-slate-500">Status:</span>
                         @php
                             $status = $professional->pipeline_status;
@@ -169,7 +185,7 @@
                                 $badgeColor = 'bg-purple-100 text-purple-900 border-purple-300';
                             }
                         @endphp
-                        <span class="text-[10px] font-black px-2.5 py-0.5 rounded-full border {{ $badgeColor }}">
+                        <span class="text-[10px] font-black px-3 py-1 rounded-full border shadow-sm {{ $badgeColor }}">
                             ● {{ $status }}
                         </span>
                         
@@ -178,109 +194,110 @@
                             Saved
                         </span>
                     </div>
+
+                    <div class="mx-auto mt-3 mb-5 w-full max-w-sm sm:mx-0">
+                        <div class="mb-1.5 flex items-center justify-between gap-3 text-[10px] font-bold text-slate-500">
+                            <span>Profile Completion</span>
+                            <span id="profile-completion-pct" class="text-slate-800">{{ $completionPct }}%</span>
+                        </div>
+                        <div id="profile-completion-progressbar"
+                            class="relative h-2.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-amber-100"
+                            role="progressbar"
+                            aria-label="Profile completion"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="{{ $completionPct }}">
+                            <div id="profile-completion-bar"
+                                class="brand-gradient-fill absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 transition-all duration-500"
+                                style="width: {{ $completionPct }}%;"></div>
+                        </div>
+                    </div>
+
                 </div>
             </div>
 
             <!-- Profile Actions: Instant Save & Preview -->
-            <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0 flex-wrap sm:flex-nowrap">
+            <div class="flex flex-col sm:flex-row items-stretch gap-2 w-full xl:w-[22rem] xl:max-w-full shrink-0">
                 <button type="button" onclick="saveProfileForm()" id="header-save-btn"
-                    class="w-full sm:w-auto px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-slate-950 text-xs font-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                    class="w-full xl:flex-1 px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:via-amber-600 hover:to-amber-700 text-white text-[11px] font-black transition-all shadow-md shadow-orange-200/70 hover:-translate-y-0.5 hover:shadow-lg flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2">
                     <span>💾</span>
-                    <span id="header-save-text">Save Changes</span>
+                    <span id="header-save-text" class="whitespace-nowrap">Save Changes</span>
                 </button>
                 <a href="{{ route('crew.show', $professional) }}" target="_blank"
-                    class="w-full sm:w-auto px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-400 text-xs font-black transition-all shadow-sm border border-slate-800 flex items-center justify-center gap-2">
-                    <span>🌐 {{ $professional->status === 'approved' ? 'View Public Profile' : 'Preview Digital CV' }}</span>
+                    class="w-full xl:flex-1 px-3 py-2.5 rounded-xl bg-white hover:bg-orange-50 text-slate-700 border border-slate-200 hover:border-orange-200 text-[11px] font-black transition-all shadow-sm hover:-translate-y-0.5 hover:shadow-md flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2">
+                    <span class="whitespace-nowrap">🌐 {{ $professional->status === 'approved' ? 'View Public Profile' : 'Preview Digital CV' }}</span>
                     <span>→</span>
                 </a>
             </div>
 
         </div>
 
-        <!-- Dynamic Profile Completion Status Bar -->
-        @php
-            $completionPct = min(100, max(0, $professional->completion_percentage));
-            $nextReq = $professional->next_incomplete_requirement;
-        @endphp
-
-        <div class="px-6 py-3.5 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-slate-50 border-b border-amber-200/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <div class="flex items-center gap-2.5 flex-wrap text-center sm:text-left">
-                <span class="w-3 h-3 rounded-full {{ $completionPct === 100 ? 'bg-emerald-500 shadow-emerald-500/50' : 'bg-amber-500 shadow-amber-500/50' }} shadow-sm animate-pulse"></span>
-                <span class="font-black text-slate-900 text-sm">Profile Completion: {{ $completionPct }}%</span>
-                <span class="text-slate-300 font-bold">•</span>
-                <span class="font-bold text-slate-700">
-                    @if($completionPct < 100)
-                        Next step: <span class="text-amber-800 font-extrabold underline decoration-amber-400 underline-offset-2">{{ $nextReq }}</span>
-                    @else
-                        <span class="text-emerald-700 font-black">✓ Profile complete & ready for bookings!</span>
-                    @endif
-                </span>
-            </div>
-            <div class="w-full sm:w-52 bg-slate-200/90 rounded-full h-2.5 overflow-hidden shrink-0 border border-slate-300/60 p-0.5">
-                <div class="{{ $completionPct === 100 ? 'bg-gradient-to-r from-emerald-400 to-emerald-600' : 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600' }} h-full rounded-full transition-all duration-500 shadow-xs"
-                    style="width: {{ $completionPct }}%;"></div>
-            </div>
-        </div>
-
-        @if($professional->status === 'pending' && $professional->submitted_for_review_at)
-            <div class="px-5 py-4 bg-blue-50 border-b border-blue-200 text-sm text-blue-950">
-                <strong>Profile awaiting approval.</strong>
-                Your latest profile changes were submitted for review on {{ $professional->submitted_for_review_at->format('M j, Y') }}. They will not be published until approved; public visibility also follows your discoverability setting.
-            </div>
-        @endif
-
         @if($professional->interview_status === 'scheduled')
-            <div class="px-5 py-4 bg-indigo-50 border-b border-indigo-200 text-sm text-indigo-950">
-                <strong>Interview scheduled:</strong>
-                {{ $professional->interview_date?->format('l, F j, Y') ?? 'Date to be confirmed' }}
-                at {{ $professional->interview_time ?: 'Time to be confirmed' }}
-                with {{ $professional->interviewer_name ?: 'AfriCrew Vetting Team' }}.
-                @if($professional->interview_link)
-                    <a href="{{ $professional->interview_link }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold underline">Join / view details</a>
-                @endif
-                @if($professional->interview_notes)
-                    <p class="mt-1 text-xs">{{ $professional->interview_notes }}</p>
-                @endif
+            <div class="mx-4 sm:mx-6 my-4 flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 p-4 text-sm text-indigo-950 shadow-sm">
+                <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700" aria-hidden="true">📅</span>
+                <div class="min-w-0">
+                    <strong class="block font-black">Interview scheduled</strong>
+                    <p class="mt-1 leading-relaxed text-indigo-900/80">
+                        {{ $professional->interview_date?->format('l, F j, Y') ?? 'Date to be confirmed' }}
+                        at {{ $professional->interview_time ?: 'Time to be confirmed' }}
+                        with {{ $professional->interviewer_name ?: 'AfriCrew Vetting Team' }}.
+                        @if($professional->interview_link)
+                            <a href="{{ $professional->interview_link }}" target="_blank" rel="noopener noreferrer" class="ml-1 font-bold underline underline-offset-2">Join / view details</a>
+                        @endif
+                    </p>
+                    @if($professional->interview_notes)
+                        <p class="mt-2 text-xs leading-relaxed">{{ $professional->interview_notes }}</p>
+                    @endif
+                </div>
             </div>
         @endif
 
-                <!-- Horizontal Segmented Tabs Bar -->
-        <div class="p-3 bg-slate-100/70 flex items-center gap-2 overflow-x-auto text-xs font-extrabold scrollbar-none">
+        <!-- Horizontal Segmented Tabs Bar -->
+        <div class="flex items-center gap-2 overflow-x-auto border-t border-slate-100 bg-slate-50/80 px-3 py-3 sm:px-5 text-xs font-extrabold scrollbar-none">
             <button type="button" onclick="showProfileTab('personal', 1)" id="tab-nav-personal"
-                class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-slate-900 text-amber-400 font-black shadow-sm border border-slate-900 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>👤 Personal</span>
+                class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-slate-900 text-white font-black shadow-sm border border-slate-900 transition-all flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                <span>Personal</span>
             </button>
             <button type="button" onclick="showProfileTab('bio', 2)" id="tab-nav-bio"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>📝 About You</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                <span>About</span>
             </button>
             <button type="button" onclick="showProfileTab('experience', 3)" id="tab-nav-experience"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>💼 Qualifications</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <span>Qualifications</span>
             </button>
             <button type="button" onclick="showProfileTab('photos', 4)" id="tab-nav-photos"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>🖼️ Portfolio</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span>Portfolio</span>
             </button>
             <button type="button" onclick="showProfileTab('uniform', 5)" id="tab-nav-uniform"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>👔 MyAttire Wear</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                <span>Attire</span>
             </button>
             <button type="button" onclick="showProfileTab('journey', 6)" id="tab-nav-journey"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>📖 MyJourney Blogs</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                <span>Journey</span>
             </button>
             <button type="button" onclick="showProfileTab('availability', 7)" id="tab-nav-availability"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>📅 Availability</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span>Availability</span>
             </button>
             <button type="button" onclick="showProfileTab('charges', 8)" id="tab-nav-charges"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>💰 Service Rates</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Rates</span>
             </button>
             <button type="button" onclick="showProfileTab('review-submit', 9)" id="tab-nav-review-submit"
                 class="tab-nav-btn px-3.5 py-2.5 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50 transition-all flex items-center gap-1.5 whitespace-nowrap">
-                <span>⭐ Review MyCV</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Review</span>
             </button>
         </div>
     </div>
@@ -412,38 +429,38 @@
 
             <!-- 1. My Update -->
             <div>
-                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                    <span>1. My Update</span>
-                    <span class="text-[10px] text-slate-400 font-bold lowercase">Up to 200 characters</span>
-                </label>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1">1. My Update</label>
                 <p class="text-[11px] text-slate-500 mb-1.5">What would you like people to know today? Share a daily work highlight, something you’re learning, or a thought about your craft.</p>
                 <textarea name="my_update" id="my-update-textarea" rows="2" maxlength="200"
                     placeholder="e.g. Currently preparing for the East Africa Tech Summit. Excited to lead VIP registration this weekend!"
                     class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs font-semibold outline-none focus:border-amber-500 focus:bg-white leading-relaxed">{{ old('my_update', $professional->my_update) }}</textarea>
+                <div class="text-right mt-1">
+                    <span class="text-[10px] text-slate-400 font-bold lowercase">Up to 200 characters</span>
+                </div>
             </div>
 
             <!-- 2. About Me -->
             <div>
-                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                    <span>2. About Me *</span>
-                    <span class="text-[10px] text-slate-400 font-bold lowercase">Aim for 80–150 words</span>
-                </label>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1">2. About Me *</label>
                 <p class="text-[11px] text-slate-500 mb-1.5">Introduce yourself and your work. Explain what you do, the experience you bring, and what clients can expect when working with you.</p>
                 <textarea name="about" id="bio-textarea" rows="4" required
                     placeholder="Introduce yourself and describe your event hospitality specialties, guest service approach, and what clients can expect..."
                     class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-semibold outline-none focus:border-amber-500 focus:bg-white leading-relaxed">{{ old('about', $professional->about) }}</textarea>
+                <div class="text-right mt-1">
+                    <span class="text-[10px] text-slate-400 font-bold lowercase">Aim for 80–150 words</span>
+                </div>
             </div>
 
             <!-- 3. Let’s Connect -->
             <div>
-                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1 flex items-center justify-between">
-                    <span>3. Let’s Connect</span>
-                    <span class="text-[10px] text-slate-400 font-bold lowercase">Up to 200 characters</span>
-                </label>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1">3. Let’s Connect</label>
                 <p class="text-[11px] text-slate-500 mb-1.5">Finish with a personal invitation. Tell visitors what you can help with and encourage them to get in touch.</p>
                 <textarea name="lets_connect" id="lets-connect-textarea" rows="2" maxlength="200"
                     placeholder="e.g. Planning a conference, wedding, or VIP corporate dinner in Kenya? Let's connect and make your guest experience seamless!"
                     class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs font-semibold outline-none focus:border-amber-500 focus:bg-white leading-relaxed">{{ old('lets_connect', $professional->lets_connect) }}</textarea>
+                <div class="text-right mt-1">
+                    <span class="text-[10px] text-slate-400 font-bold lowercase">Up to 200 characters</span>
+                </div>
             </div>
 
             <!-- Social Media Handles (Admin Eyes Only For User Verification) -->
@@ -464,44 +481,30 @@
 
                 @php
                     $socials = is_array($professional->social_links) ? $professional->social_links : [];
+                    $socialPlatforms = \App\Models\Professional::socialPlatforms();
                 @endphp
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">Instagram Handle / URL</label>
-                        <input type="text" name="social_links[instagram]" value="{{ old('social_links.instagram', $socials['instagram'] ?? '') }}"
-                            placeholder="e.g. @janedoe or instagram.com/janedoe"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">LinkedIn Profile URL</label>
-                        <input type="text" name="social_links[linkedin]" value="{{ old('social_links.linkedin', $socials['linkedin'] ?? '') }}"
-                            placeholder="e.g. linkedin.com/in/janedoe"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">Facebook Profile URL</label>
-                        <input type="text" name="social_links[facebook]" value="{{ old('social_links.facebook', $socials['facebook'] ?? '') }}"
-                            placeholder="e.g. facebook.com/janedoe"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">TikTok Handle</label>
-                        <input type="text" name="social_links[tiktok]" value="{{ old('social_links.tiktok', $socials['tiktok'] ?? '') }}"
-                            placeholder="e.g. @janedoe_events"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">X (Twitter) Handle</label>
-                        <input type="text" name="social_links[x]" value="{{ old('social_links.x', $socials['x'] ?? ($socials['twitter'] ?? '')) }}"
-                            placeholder="e.g. @janedoe_x"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
-                    <div>
-                        <label class="block text-slate-600 mb-1 font-bold">Portfolio / Online Resume URL</label>
-                        <input type="text" name="social_links[website]" value="{{ old('social_links.website', $socials['website'] ?? '') }}"
-                            placeholder="e.g. https://janedoe.com"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 outline-none focus:border-amber-500">
-                    </div>
+                    @foreach($socialPlatforms as $platform => $cfg)
+                        @php
+                            $rawSocialVal = $socials[$platform] ?? ($platform === 'x' ? ($socials['twitter'] ?? '') : '');
+                            $handleVal = \App\Models\Professional::extractSocialHandle($platform, old("social_links.{$platform}", $rawSocialVal));
+                        @endphp
+                        <div>
+                            <label class="block text-slate-600 mb-1 font-bold">{{ $cfg['label'] }}</label>
+                            <div class="flex items-center w-full bg-slate-50 border border-slate-200 rounded-2xl overflow-hidden focus-within:border-amber-500 focus-within:bg-white transition-all">
+                                <span class="px-3 py-2.5 bg-slate-100/90 border-r border-slate-200 text-slate-500 font-bold select-none shrink-0 whitespace-nowrap">{{ $cfg['display_prefix'] }}</span>
+                                <input type="text"
+                                    name="social_links[{{ $platform }}]"
+                                    data-social-platform="{{ $platform }}"
+                                    value="{{ $handleVal }}"
+                                    placeholder="{{ $cfg['placeholder'] }}"
+                                    autocomplete="off"
+                                    oninput="sanitizeSocialHandleInput(this)"
+                                    onblur="sanitizeSocialHandleInput(this)"
+                                    class="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-slate-900 font-semibold outline-none placeholder:text-slate-400">
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </div>
 
@@ -551,7 +554,7 @@
                             <input type="text" name="education[0][institution]" value="{{ $firstEdu['institution'] ?? '' }}" placeholder="Institution / Organization" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                             <input type="text" name="education[0][degree]" value="{{ $firstEdu['degree'] ?? ($firstEdu['qualification'] ?? '') }}" placeholder="Certification / Degree / Course" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                             <div>
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">From Date</label>
                                 <input type="date" name="education[0][start_date]" value="{{ $firstEdu['start_date'] ?? '' }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
@@ -560,22 +563,22 @@
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">To Date (Leave blank if Present)</label>
                                 <input type="date" name="education[0][end_date]" value="{{ $firstEdu['end_date'] ?? '' }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                             </div>
-                        </div>
-                        <div class="pt-2 border-t border-slate-200/70">
-                            <label class="block text-[11px] font-extrabold text-slate-700 mb-1 flex items-center justify-between">
-                                <span>📜 Certificate / Document (Seen Only by Admin)</span>
-                                <span class="text-[10px] text-slate-400">PDF, JPG, PNG max 10MB</span>
-                            </label>
-                            @if($eduDoc)
-                                <div class="mb-2 p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
-                                    <a href="{{ get_storage_url($eduDoc) }}" target="_blank" class="text-emerald-800 font-extrabold text-[11px] flex items-center gap-1.5 hover:underline">
-                                        <span>📄 View Uploaded Document ↗</span>
-                                    </a>
-                                    <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">Attached</span>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">📜 Certificate / Document <span class="font-normal text-slate-500">(Seen Only by Admin)</span></label>
+                                @if($eduDoc)
+                                    <div class="mb-1.5 p-1.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
+                                        <a href="{{ get_storage_url($eduDoc) }}" target="_blank" class="text-emerald-800 font-extrabold text-[11px] flex items-center gap-1 hover:underline">
+                                            <span>📄 View Uploaded Document ↗</span>
+                                        </a>
+                                        <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">Attached</span>
+                                    </div>
+                                @endif
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <input type="file" name="education_documents[0]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                        class="flex-1 min-w-0 text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                                    <span class="text-[10px] text-slate-400 whitespace-nowrap">PDF, JPG, PNG max 10MB</span>
                                 </div>
-                            @endif
-                            <input type="file" name="education_documents[0]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                                class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -603,17 +606,30 @@
                         $expDoc = $firstExp['document'] ?? null;
                     @endphp
                     <div class="experience-row-item p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs" data-index="0">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <input type="text" name="experience_records[0][employer]" value="{{ $firstExp['employer'] ?? ($firstExp['company'] ?? '') }}" placeholder="Company / Event Client" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                            <input type="text" name="experience_records[0][role]" value="{{ $firstExp['role'] ?? '' }}" placeholder="Role (e.g. Lead Usher, Audio Engineer)" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                            <select name="experience_records[0][type]" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
-                                <option value="Freelance / Project-based" @selected(($firstExp['type'] ?? '') == 'Freelance / Project-based')>Freelance / Project-based</option>
-                                <option value="Self-employed" @selected(($firstExp['type'] ?? '') == 'Self-employed')>Self-employed</option>
-                                <option value="Full-time" @selected(($firstExp['type'] ?? '') == 'Full-time' || ($firstExp['type'] ?? '') == 'Full-time Contract')>Full-time Contract</option>
-                                <option value="Part-time" @selected(($firstExp['type'] ?? '') == 'Part-time')>Part-time</option>
-                            </select>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Company</label>
+                                <input type="text" name="experience_records[0][employer]" value="{{ $firstExp['employer'] ?? ($firstExp['company'] ?? '') }}" placeholder="Company / Event Client" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Job Title</label>
+                                <input type="text" name="experience_records[0][role]" value="{{ $firstExp['role'] ?? '' }}" placeholder="Role (e.g. Lead Usher, Audio Engineer)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Short Description</label>
+                                <input type="text" name="experience_records[0][description]" value="{{ $firstExp['description'] ?? '' }}" placeholder="Brief summary of responsibilities" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Engagement</label>
+                                <select name="experience_records[0][type]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
+                                    <option value="Freelance / Project-based" @selected(($firstExp['type'] ?? '') == 'Freelance / Project-based')>Freelance / Project-based</option>
+                                    <option value="Self-employed" @selected(($firstExp['type'] ?? '') == 'Self-employed')>Self-employed</option>
+                                    <option value="Full-time" @selected(($firstExp['type'] ?? '') == 'Full-time' || ($firstExp['type'] ?? '') == 'Full-time Contract')>Full-time Contract</option>
+                                    <option value="Part-time" @selected(($firstExp['type'] ?? '') == 'Part-time')>Part-time</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                             <div>
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">From Date</label>
                                 <input type="date" name="experience_records[0][start_date]" value="{{ $firstExp['start_date'] ?? '' }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
@@ -622,22 +638,22 @@
                                 <label class="block text-[11px] font-extrabold text-slate-600 mb-1">To Date (Leave blank if Present)</label>
                                 <input type="date" name="experience_records[0][end_date]" value="{{ $firstExp['end_date'] ?? '' }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                             </div>
-                        </div>
-                        <div class="pt-2 border-t border-slate-200/70">
-                            <label class="block text-[11px] font-extrabold text-slate-700 mb-1 flex items-center justify-between">
-                                <span>📄 Experience Proof / Reference Letter (Seen Only by Admin)</span>
-                                <span class="text-[10px] text-slate-400">PDF, JPG, PNG max 10MB</span>
-                            </label>
-                            @if($expDoc)
-                                <div class="mb-2 p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
-                                    <a href="{{ get_storage_url($expDoc) }}" target="_blank" class="text-emerald-800 font-extrabold text-[11px] flex items-center gap-1.5 hover:underline">
-                                        <span>📄 View Uploaded Document ↗</span>
-                                    </a>
-                                    <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">Attached</span>
+                            <div>
+                                <label class="block text-[11px] font-extrabold text-slate-700 mb-1">📄 Experience Proof / Reference Letter <span class="font-normal text-slate-500">(Seen Only by Admin)</span></label>
+                                @if($expDoc)
+                                    <div class="mb-1.5 p-1.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
+                                        <a href="{{ get_storage_url($expDoc) }}" target="_blank" class="text-emerald-800 font-extrabold text-[11px] flex items-center gap-1 hover:underline">
+                                            <span>📄 View Uploaded Document ↗</span>
+                                        </a>
+                                        <span class="text-[10px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-full border border-emerald-200">Attached</span>
+                                    </div>
+                                @endif
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <input type="file" name="experience_documents[0]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                        class="flex-1 min-w-0 text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                                    <span class="text-[10px] text-slate-400 whitespace-nowrap">PDF, JPG, PNG max 10MB</span>
                                 </div>
-                            @endif
-                            <input type="file" name="experience_documents[0]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                                class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -677,17 +693,23 @@
                                 <label class="block text-xs font-black uppercase text-slate-800 m-0">
                                     ⚡ Expertise Areas (Name, Description & 3 Key Skills Choice Pills)
                                 </label>
-                                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-300 text-[10px] font-black uppercase">Fixed 3 Cards</span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300 text-[10px] font-black uppercase">Up to 3 Cards</span>
                             </div>
-                            <p class="text-[11px] text-slate-500 m-0 mt-0.5">Fixed 3 specialization boxes shown in one row on your live profile. Each has an icon, name, description, and 3 key skill choices pills.</p>
+                            <p class="text-[11px] text-slate-500 m-0 mt-0.5">Add up to 3 specialization areas for your live profile. Each has an icon, name, description, and up to 3 key skill choices.</p>
                         </div>
                     </div>
 
-                    <!-- Exactly 3 Fixed Expertise Cards -->
+                    <!-- Expertise Cards (Only Area 1 shown initially, up to 3 max) -->
+                    @php
+                        $nonEmptyExpertises = is_array($currentExpertises ?? null)
+                            ? array_values(array_filter($currentExpertises, fn($e) => !empty($e['name']) || !empty($e['description']) || !empty($e['skills']) || !empty($e['key_skills'])))
+                            : [];
+                        $savedExpCount = max(1, min(3, count($nonEmptyExpertises)));
+                    @endphp
                     <div id="expertises-cards-wrapper" class="space-y-4">
-                        @for($expIdx = 0; $expIdx < 3; $expIdx++)
+                        @for($expIdx = 0; $expIdx < $savedExpCount; $expIdx++)
                             @php
-                                $expItem = $currentExpertises[$expIdx] ?? [];
+                                $expItem = $nonEmptyExpertises[$expIdx] ?? ($currentExpertises[$expIdx] ?? []);
                                 $selIcon = $expItem['icon'] ?? match($expIdx) {
                                     0 => '👑',
                                     1 => '📋',
@@ -711,7 +733,7 @@
                                 $currKeySkills = $expItem['skills'] ?? ($expItem['key_skills'] ?? '');
                                 $currKeySkillsStr = is_array($currKeySkills) ? implode(', ', $currKeySkills) : $currKeySkills;
                             @endphp
-                            <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs relative">
+                            <div class="expertise-card-item {{ $expIdx > 0 ? 'hidden ' : '' }}p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs relative">
                                 <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
                                     <div class="flex items-center gap-2">
                                         <span class="w-6 h-6 rounded-lg bg-amber-500 text-slate-950 font-black text-[11px] flex items-center justify-center shadow-2xs">
@@ -721,9 +743,16 @@
                                             Expertise Area {{ $expIdx + 1 }}
                                         </span>
                                     </div>
-                                    <span class="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                                        Card {{ $expIdx + 1 }} of 3
-                                    </span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] font-bold text-slate-700 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
+                                            Card {{ $expIdx + 1 }} of 3
+                                        </span>
+                                        @if($expIdx > 0)
+                                            <button type="button" onclick="removeExpertiseRow(this)" class="text-[11px] font-bold text-red-600 hover:text-red-700 flex items-center gap-1 cursor-pointer">
+                                                <span>✕</span> Remove
+                                            </button>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 <div class="flex items-center gap-2.5">
@@ -821,6 +850,12 @@
                             </div>
                         @endfor
                     </div>
+
+                    <button type="button" id="add-expertise-btn" onclick="addExpertiseRow()"
+                        class="w-full mt-3 py-3 px-4 bg-slate-50 hover:bg-slate-100 border-2 border-dashed border-slate-200 hover:border-slate-400 rounded-2xl text-slate-700 hover:text-slate-950 font-extrabold text-xs transition-all flex items-center justify-center gap-2 group cursor-pointer shadow-2xs">
+                        <span class="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-black group-hover:scale-110 transition-transform">+</span>
+                        <span>Add More Expertise (Max 3)</span>
+                    </button>
                 </div>
             </div>
 
@@ -852,89 +887,72 @@
                             @endphp
                             <div class="referee-row p-4 sm:p-5 bg-slate-50 border {{ $isVerified ? 'border-emerald-200 bg-emerald-50/20' : ($isUnverified ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200') }} rounded-2xl space-y-3.5 text-xs">
                                 
-                                <!-- Card Header with Status Badge -->
+                                <!-- Card Header -->
                                 <div class="flex items-center justify-between border-b border-slate-200/70 pb-2.5 flex-wrap gap-2">
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-2 flex-wrap">
                                         <span class="text-xs font-black text-slate-800">Reference #{{ $rIdx + 1 }}</span>
                                         @if($isVerified)
-                                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[10px] flex items-center gap-1 border border-emerald-200">
-                                                <span>✓</span> Verified Reference
-                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">✓ Verified</span>
                                             @if(!empty($ref['rating']))
-                                                <span class="text-amber-500 font-black text-[10px]">
-                                                    {{ str_repeat('★', (int)$ref['rating']) }}
-                                                </span>
-                                            @endif
-                                            @if(!empty($ref['show_on_cv']))
-                                                <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-extrabold text-[9px] border border-teal-200">
-                                                    🌐 Public on CV
-                                                </span>
-                                            @else
-                                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-extrabold text-[9px]">
-                                                    Admin Only
-                                                </span>
+                                                <span class="text-slate-700 font-black text-[10px]">{{ str_repeat('★', (int)$ref['rating']) }}</span>
                                             @endif
                                         @elseif($isUnverified)
-                                            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-black text-[10px] flex items-center gap-1 border border-rose-200">
-                                                <span>✕</span> Unverified
-                                            </span>
-                                            @if(!empty($ref['unverified_reason']))
-                                                <span class="text-rose-700 font-bold text-[10px]">
-                                                    ({{ $ref['unverified_reason'] === 'name_removal_request' ? 'Name Removal Request' : 'Employment Not Confirmed' }})
-                                                </span>
-                                            @endif
+                                            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-[10px]">✕ Unverified</span>
                                         @else
-                                            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-black text-[10px] flex items-center gap-1 border border-amber-200">
-                                                <span>⏳</span> Verification Requested
-                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px]">Pending</span>
                                             @if(!empty($ref['email']))
-                                                <button type="button" onclick="resendRefereeVerification({{ $rIdx }}, this)" class="px-2 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[10px] transition-colors flex items-center gap-1">
-                                                    <span>↻</span> Resend Request Email
+                                                <button type="button" onclick="resendRefereeVerification({{ $rIdx }}, this)" class="text-[10px] font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer">
+                                                    Resend email
                                                 </button>
                                             @endif
                                         @endif
                                     </div>
 
-                                    @if(!empty($ref['consent_sent_at']))
-                                        <span class="text-[10px] text-slate-400 font-medium">
-                                            Email sent: {{ date('d M Y', strtotime($ref['consent_sent_at'])) }}
-                                        </span>
-                                    @endif
+                                    <div class="flex items-center gap-3">
+                                        @if(!empty($ref['consent_sent_at']))
+                                            <span class="text-[10px] text-slate-400 font-medium">
+                                                Sent {{ date('d M Y', strtotime($ref['consent_sent_at'])) }}
+                                            </span>
+                                        @endif
+                                        <button type="button" onclick="this.closest('.referee-row').remove()" class="text-rose-600 hover:text-rose-800 text-[11px] font-bold cursor-pointer">
+                                            ✕ Remove
+                                        </button>
+                                    </div>
                                 </div>
 
-                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Full Name</label>
                                         <input type="text" name="referees[{{ $rIdx }}][name]" value="{{ $ref['name'] ?? '' }}" placeholder="Referee Full Name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project Name</label>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project</label>
                                         <input type="text" name="referees[{{ $rIdx }}][organization]" value="{{ $ref['organization'] ?? '' }}" placeholder="e.g. Homeboyz Entertainment" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together Period</label>
-                                        <input type="text" name="referees[{{ $rIdx }}][period]" value="{{ $ref['period'] ?? '' }}" placeholder="e.g. 2013–2014 or Jan–Dec 2023" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                                    </div>
-                                    <div>
-                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role With Referee</label>
-                                        <input type="text" name="referees[{{ $rIdx }}][crew_role]" value="{{ $ref['crew_role'] ?? '' }}" placeholder="e.g. Sound Engineer, Stage Tech" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                     </div>
                                 </div>
 
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <div>
                                         <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Relationship / Title</label>
-                                        <input type="text" name="referees[{{ $rIdx }}][relationship]" value="{{ $ref['relationship'] ?? '' }}" placeholder="e.g. Technical Director, Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                        <input type="text" name="referees[{{ $rIdx }}][relationship]" value="{{ $ref['relationship'] ?? '' }}" placeholder="e.g. Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1 flex items-center justify-between">
-                                            <span>Referee Email</span>
-                                            <span class="text-[9px] text-[#FF7A00] font-black uppercase">Required for Verification</span>
-                                        </label>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role</label>
+                                        <input type="text" name="referees[{{ $rIdx }}][crew_role]" value="{{ $ref['crew_role'] ?? '' }}" placeholder="e.g. Sound Engineer" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together</label>
+                                        <input type="text" name="referees[{{ $rIdx }}][period]" value="{{ $ref['period'] ?? '' }}" placeholder="e.g. Jan–Dec 2023" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Referee Email <span class="text-rose-500">*</span></label>
                                         <input type="email" name="referees[{{ $rIdx }}][email]" value="{{ $ref['email'] ?? '' }}" placeholder="referee@example.com" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                     </div>
                                     <div>
-                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone Number (Private)</label>
+                                        <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone (Private)</label>
                                         <input type="tel" name="referees[{{ $rIdx }}][phone]" value="{{ $ref['phone'] ?? '' }}" placeholder="+254 7..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                     </div>
                                 </div>
@@ -945,72 +963,52 @@
                                         <p class="m-0 italic">"{{ $ref['comments'] }}"</p>
                                     </div>
                                 @endif
-
-                                <div class="flex items-center justify-between pt-2 border-t border-slate-200/60 flex-wrap gap-2">
-                                    <span class="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                                        <span class="text-purple-600 font-black">🛡️</span>
-                                        <span>Confidential (A verification email is sent to your referee to review and verify your work details)</span>
-                                    </span>
-                                    <button type="button" onclick="this.closest('.referee-row').remove()" class="px-2.5 py-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg text-xs font-bold transition-all">
-                                        ✕ Remove
-                                    </button>
-                                </div>
                             </div>
                         @endforeach
                     @else
-                        <div class="referee-row p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3.5 text-xs">
+                        <div class="referee-row p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs">
                             <div class="flex items-center justify-between border-b border-slate-200/70 pb-2.5">
                                 <span class="text-xs font-black text-slate-800">Reference #1</span>
-                                <span class="text-[10px] text-amber-700 font-bold bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                                    📧 Email sent automatically upon saving
-                                </span>
+                                <button type="button" onclick="this.closest('.referee-row').remove()" class="text-rose-600 hover:text-rose-800 text-[11px] font-bold cursor-pointer">
+                                    ✕ Remove
+                                </button>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Full Name</label>
                                     <input type="text" name="referees[0][name]" placeholder="Referee Full Name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project Name</label>
+                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project</label>
                                     <input type="text" name="referees[0][organization]" placeholder="e.g. Homeboyz Entertainment" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together Period</label>
-                                    <input type="text" name="referees[0][period]" placeholder="e.g. 2013–2014" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role With Referee</label>
-                                    <input type="text" name="referees[0][crew_role]" placeholder="e.g. Sound Engineer" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Relationship / Title</label>
-                                    <input type="text" name="referees[0][relationship]" placeholder="e.g. Technical Director, Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                    <input type="text" name="referees[0][relationship]" placeholder="e.g. Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1 flex items-center justify-between">
-                                        <span>Referee Email</span>
-                                        <span class="text-[9px] text-[#FF7A00] font-black uppercase">Required for Verification</span>
-                                    </label>
+                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role</label>
+                                    <input type="text" name="referees[0][crew_role]" placeholder="e.g. Sound Engineer" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together</label>
+                                    <input type="text" name="referees[0][period]" placeholder="e.g. Jan–Dec 2023" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Referee Email <span class="text-rose-500">*</span></label>
                                     <input type="email" name="referees[0][email]" placeholder="referee@example.com" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone Number (Private)</label>
+                                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone (Private)</label>
                                     <input type="tel" name="referees[0][phone]" placeholder="+254 7..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                                 </div>
-                            </div>
-
-                            <div class="flex items-center justify-between pt-2 border-t border-slate-200/60 flex-wrap gap-2">
-                                <span class="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                                    <span class="text-purple-600 font-black">🛡️</span>
-                                    <span>Confidential (A verification email will be sent automatically when you save)</span>
-                                </span>
-                                <button type="button" onclick="this.closest('.referee-row').remove()" class="px-2.5 py-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg text-xs font-bold transition-all">
-                                    ✕ Remove
-                                </button>
                             </div>
                         </div>
                     @endif
@@ -1183,9 +1181,9 @@
                     <p class="text-xs text-slate-500 mt-0.5">Give your clothes and uniform measurements so event productions and brand activations get your fit right.</p>
                 </div>
                 <button type="button" onclick="saveUniformMeasurements()"
-                    class="self-start sm:self-center px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-amber-400 font-extrabold text-xs shadow-sm transition-all flex items-center gap-1.5">
+                    class="self-start sm:self-center px-5 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer">
                     <span id="uniform-save-icon">💾</span>
-                    <span id="uniform-save-text">Save My Measurements</span>
+                    <span id="uniform-save-text">Save</span>
                 </button>
             </div>
 
@@ -1203,24 +1201,14 @@
             <input type="hidden" name="uniform[shoe_removal]" id="u-shoeremoval-input" value="{{ $uShoeRemoval }}">
             <input type="hidden" name="uniform[standing_duration]" id="u-endurance-input" value="{{ $uEndurance }}">
 
-            <!-- Gender Picker (Synced from Profile) -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-black text-slate-800">Gender Silhouette</label>
-                    <span class="text-[11px] text-slate-400">Determines tailoring silhouettes</span>
-                </div>
-                <div class="inline-flex bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
-                    <button type="button" onclick="setUniformGender('Female')" id="u-btn-gender-female"
-                        class="px-5 py-2 rounded-xl text-xs font-bold transition-all {{ $uGender === 'Female' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        Female
-                    </button>
-                    <button type="button" onclick="setUniformGender('Male')" id="u-btn-gender-male"
-                        class="px-5 py-2 rounded-xl text-xs font-bold transition-all {{ $uGender === 'Male' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        Male
-                    </button>
-                </div>
-            </div>
+            @php
+                $isMaleProfile = strtolower((string) ($uGender ?? '')) === 'male';
+                $buildOptions = $isMaleProfile ? ['Slim', 'Athletic', 'Average', 'Plus'] : ['Slim', 'Athletic', 'Curvy', 'Plus'];
+                $wearTypeOptions = $isMaleProfile ? ['T-Shirt', 'Trouser', 'Shirt', 'Blazer'] : ['T-Shirt', 'Trouser', 'Dress', 'Shirt', 'Blazer'];
+            @endphp
 
+            <!-- Body Type & Garment Fit Side-by-Side -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
             <!-- Body Type Card -->
             <div class="bg-slate-50 border border-slate-200 rounded-3xl p-5 space-y-4">
                 <h4 class="text-sm font-black text-slate-900">Body Type & Complexion</h4>
@@ -1231,7 +1219,7 @@
                     <div class="flex flex-wrap gap-2" id="u-group-height">
                         @foreach(['Petite', 'Average', 'Tall', 'Very Tall'] as $opt)
                             <button type="button" onclick="setUniformField('height_desc', '{{ $opt }}', this)"
-                                class="u-chip-height px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uHeight === $opt ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                                class="u-chip-height px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uHeight === $opt ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
                                 {{ $opt }}
                             </button>
                         @endforeach
@@ -1242,9 +1230,9 @@
                 <div>
                     <span class="block text-xs font-bold text-slate-700 mb-2">Build Silhouette</span>
                     <div class="flex flex-wrap gap-2" id="u-group-build">
-                        @foreach(['Slim', 'Athletic', 'Curvy', 'Plus'] as $opt)
+                        @foreach($buildOptions as $opt)
                             <button type="button" onclick="setUniformField('build_desc', '{{ $opt }}', this)"
-                                class="u-chip-build px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uBuild === $opt ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                                class="u-chip-build px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uBuild === $opt ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
                                 {{ $opt }}
                             </button>
                         @endforeach
@@ -1284,7 +1272,7 @@
                         <div class="flex gap-2" id="u-group-sizesys">
                             @foreach(['UK', 'US', 'China'] as $sys)
                                 <button type="button" onclick="setUniformField('size_system', '{{ $sys }}', this)"
-                                    class="u-chip-sizesys flex-1 py-2.5 rounded-2xl text-xs font-bold border transition-all text-center {{ $uSizeSys === $sys ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                                    class="u-chip-sizesys flex-1 py-2.5 rounded-2xl text-xs font-bold border transition-all text-center {{ $uSizeSys === $sys ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
                                     {{ $sys }}
                                 </button>
                             @endforeach
@@ -1295,8 +1283,8 @@
                     <div>
                         <span class="block text-xs font-bold text-slate-700 mb-2">Type of Wear</span>
                         <select id="u-select-weartype" onchange="changeWearType(this.value)"
-                            class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-amber-500">
-                            @foreach(['T-Shirt', 'Trouser', 'Dress', 'Shirt', 'Blazer'] as $wType)
+                            class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-slate-500">
+                            @foreach($wearTypeOptions as $wType)
                                 <option value="{{ $wType }}" @selected($uWearType === $wType)>{{ $wType }}</option>
                             @endforeach
                         </select>
@@ -1309,7 +1297,7 @@
                     <div class="flex flex-wrap gap-2" id="u-group-size">
                         @foreach(['S', 'M', 'L', 'XL', 'XXL', 'XXXL'] as $sz)
                             <button type="button" onclick="setUniformField('size', '{{ $sz }}', this)"
-                                class="u-chip-size px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uSize === $sz ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                                class="u-chip-size px-4 py-2 rounded-2xl text-xs font-bold border transition-all {{ $uSize === $sz ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100' }}">
                                 {{ $sz }}
                             </button>
                         @endforeach
@@ -1318,11 +1306,12 @@
 
                 <!-- Wizard Open Trigger -->
                 <div class="pt-2">
-                    <button type="button" onclick="toggleMeasurementWizard()" class="text-xs font-black text-amber-600 hover:text-amber-700 underline underline-offset-4 flex items-center gap-1.5">
+                    <button type="button" onclick="toggleMeasurementWizard()" class="text-xs font-black text-slate-800 hover:text-slate-950 underline underline-offset-4 flex items-center gap-1.5 cursor-pointer">
                         <span>📐</span>
                         <span>I am not sure — measure me (Interactive Tailoring Blueprint)</span>
                     </button>
                 </div>
+            </div>
             </div>
 
             <!-- Interactive Measurement Wizard (Collapsible or Shown) -->
@@ -1635,6 +1624,7 @@
                     <div>
                         <label class="block text-slate-700 mb-1">Country *</label>
                         <select name="country" id="country-select" onchange="onCountrySelectChange(this.value)" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-slate-900 font-bold outline-none focus:border-amber-500">
+                            <option value="" disabled @selected(!old('country', $professional->country))>Select a country</option>
                             <option value="Kenya" @selected(old('country', $professional->country) == 'Kenya')>Kenya</option>
                             <option value="Uganda" @selected(old('country', $professional->country) == 'Uganda')>Uganda</option>
                             <option value="Tanzania" @selected(old('country', $professional->country) == 'Tanzania')>Tanzania</option>
@@ -1752,6 +1742,12 @@
                             @endif
                         @endfor
                     </div>
+
+                    <button type="button" id="add-expertise-btn" onclick="addExpertiseRow()"
+                        class="w-full mt-3 py-3 px-4 bg-slate-50 hover:bg-slate-100 border-2 border-dashed border-slate-200 hover:border-slate-400 rounded-2xl text-slate-700 hover:text-slate-950 font-extrabold text-xs transition-all flex items-center justify-center gap-2 group cursor-pointer shadow-2xs">
+                        <span class="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-black group-hover:scale-110 transition-transform">+</span>
+                        <span>Add More Expertise (Max 3)</span>
+                    </button>
                 </div>
 
                 <!-- Types of assignments I accept -->
@@ -2332,7 +2328,7 @@
     let selectedOtherCities = @json(is_array($professional->other_cities) ? array_values($professional->other_cities) : []);
 
     document.addEventListener('DOMContentLoaded', () => {
-        onCountrySelectChange("{{ old('country', $professional->country ?: 'Kenya') }}");
+        onCountrySelectChange(@json(old('country', $professional->country)));
 
         // Restore active tab if specified in URL query or session input
         const urlParams = new URLSearchParams(window.location.search);
@@ -2348,8 +2344,14 @@
         const citySelect = document.getElementById('city-select');
         if (!citySelect) return;
         
-        const towns = citiesData[country] || ['Nairobi', 'Mombasa', 'Kisumu'];
+        const towns = citiesData[country] || [];
         const currentCity = "{{ old('city', $professional->city) }}";
+
+        if (!country) {
+            citySelect.innerHTML = '<option value="" selected disabled>Select a country first</option>';
+            renderOtherTownsChips(country);
+            return;
+        }
 
         let optionsHtml = towns.map(t => `<option value="${t}" ${t === currentCity ? 'selected' : ''}>${t}</option>`).join('');
         if (currentCity && !towns.includes(currentCity)) {
@@ -2478,12 +2480,14 @@
                 btn.classList.remove('opacity-75');
             }
 
-            if (nextTab && nextTabIndex) {
-                showProfileTab(nextTab, nextTabIndex);
+            if (typeof data.completion_percentage === 'number') {
+                updateCompletionIndicator(data.completion_percentage);
+            } else if (typeof updateReviewButton === 'function') {
+                updateReviewButton();
             }
 
-            if (typeof updateReviewButton === 'function') {
-                updateReviewButton();
+            if (nextTab && nextTabIndex) {
+                showProfileTab(nextTab, nextTabIndex);
             }
 
             if (typeof Swal !== 'undefined') {
@@ -2531,36 +2535,123 @@
 
         if (activeView) activeView.classList.remove('hidden');
         if (activeNav) {
-            activeNav.className = 'tab-nav-btn px-3.5 py-2.5 rounded-xl bg-slate-900 text-amber-400 font-black shadow-sm border border-slate-900 transition-all flex items-center gap-1.5 whitespace-nowrap';
+            activeNav.className = 'tab-nav-btn px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black shadow-sm border border-amber-500 transition-all flex items-center gap-1.5 whitespace-nowrap';
         }
         if (tabInput) tabInput.value = tabName;
     }
 
-    function updateReviewButton() {
-        const form = document.getElementById('profile-main-form');
+    const SOCIAL_STRIP_RULES = {
+        instagram: { patterns: [/^https?:\/\/(www\.)?instagram\.com\//i, /^(www\.)?instagram\.com\//i], trimAt: true },
+        linkedin: { patterns: [/^https?:\/\/([a-z]{2,3}\.)?(www\.)?linkedin\.com\/in\//i, /^(www\.)?linkedin\.com\/in\//i, /^https?:\/\/([a-z]{2,3}\.)?(www\.)?linkedin\.com\//i], trimAt: false },
+        facebook: { patterns: [/^https?:\/\/(www\.|m\.)?facebook\.com\//i, /^(www\.|m\.)?facebook\.com\//i, /^https?:\/\/(www\.)?fb\.com\//i], trimAt: false },
+        tiktok: { patterns: [/^https?:\/\/(www\.)?tiktok\.com\/@?/i, /^(www\.)?tiktok\.com\/@?/i], trimAt: true },
+        x: { patterns: [/^https?:\/\/(www\.)?(x|twitter)\.com\//i, /^(www\.)?(x|twitter)\.com\//i], trimAt: true },
+        website: { patterns: [/^https?:\/\//i], trimAt: false }
+    };
+
+    function sanitizeSocialHandleInput(input) {
+        if (!input) return '';
+        const platform = input.dataset.socialPlatform || '';
+        const rule = SOCIAL_STRIP_RULES[platform];
+        let val = String(input.value || '').trim();
+        if (rule) {
+            rule.patterns.forEach((re) => { val = val.replace(re, ''); });
+            if (rule.trimAt) val = val.replace(/^@+/, '');
+        }
+        val = val.replace(/^\/+|\/+$/g, '');
+        if (input.value !== val) {
+            input.value = val;
+        }
+        return val;
+    }
+
+    function updateCompletionIndicator(pct) {
+        const clamped = Math.min(100, Math.max(0, Math.round(Number(pct) || 0)));
+        const pctLabel = document.getElementById('profile-completion-pct');
+        const bar = document.getElementById('profile-completion-bar');
+        const progressbar = document.getElementById('profile-completion-progressbar');
+        if (pctLabel) pctLabel.textContent = `${clamped}%`;
+        if (bar) bar.style.width = `${clamped}%`;
+        if (progressbar) progressbar.setAttribute('aria-valuenow', String(clamped));
+
         const button = document.getElementById('submit-review-button');
-        if (!form || !button) return;
+        if (button) button.disabled = clamped < 60;
+    }
 
-        const value = (selector) => form.querySelector(selector)?.value?.trim() || '';
-        const hasValue = (selector) => Array.from(form.querySelectorAll(selector)).some((field) => field.value.trim());
-        const complete = [
-            Boolean(value('[name="full_name"]') && (value('[name="phone"]') || value('[name="email"]'))),
-            value('[name="about"]').length >= 15,
-            hasValue('[name^="skills_arr"], [name$="[employer]"], [name$="[role]"], [name$="[institution]"], [name$="[degree]"]'),
-            form.dataset.hasPortfolio === '1' || hasValue('[name="gallery_photos[]"]'),
-            Boolean(value('[name="country"]') || value('[name="city"]')),
-            Boolean(value('[name="full_day_rate"]') || value('[name="hourly_rate"]') || value('[name="one_day_rate"]') || value('[name="half_day_rate"]'))
-        ].filter(Boolean).length;
+    function computeWeightedCompletionPct() {
+        const form = document.getElementById('profile-main-form');
+        if (!form) return 0;
 
-        button.disabled = Math.floor((complete / 6) * 100) < 60;
+        const val = (selector) => form.querySelector(selector)?.value?.trim() || '';
+        const hasAny = (selector) => Array.from(form.querySelectorAll(selector)).some((el) => String(el.value || '').trim() !== '');
+        const hasChecked = (selector) => Array.from(form.querySelectorAll(selector)).some((el) => el.checked);
+
+        const checks = [
+            [Boolean(val('[name="full_name"]')), 3],
+            [Boolean(val('[name="email"]')), 3],
+            [Boolean(val('[name="phone"]')), 3],
+            [Boolean(val('[name="category"]')), 2],
+            [Boolean(val('[name="gender"]')), 2],
+            [Boolean(val('[name="date_of_birth"]')), 2],
+
+            [form.dataset.hasAvatar === '1', 8],
+            [form.dataset.hasGallery === '1' || hasAny('[name="gallery_photos[]"]'), 5],
+            [form.dataset.hasCover === '1', 2],
+
+            [val('[name="about"]').length >= 15, 8],
+            [Boolean(val('[name="my_update"]')), 2],
+            [Boolean(val('[name="lets_connect"]')), 2],
+
+            [Boolean(val('[name="social_links[instagram]"]')), 2],
+            [Boolean(val('[name="social_links[linkedin]"]')), 2],
+            [Boolean(val('[name="social_links[facebook]"]')), 2],
+            [Boolean(val('[name="social_links[tiktok]"]')), 2],
+            [Boolean(val('[name="social_links[x]"]')), 2],
+            [Boolean(val('[name="social_links[website]"]')), 2],
+
+            [hasAny('[name^="skills_arr"], [name$="[skills]"], [name^="expertises"][name$="[name]"]') || hasChecked('[name^="skills_arr"]'), 6],
+            [hasAny('[name^="experience_records"][name$="[employer]"], [name^="experience_records"][name$="[role]"]'), 6],
+            [hasAny('[name^="education"][name$="[institution]"], [name^="education"][name$="[degree]"]'), 5],
+            [hasAny('[name^="referees"][name$="[name]"]'), 5],
+
+            [Boolean(val('[name="country"]')), 3],
+            [Boolean(val('[name="city"]')), 3],
+            [hasChecked('[name="languages[]"]') || hasAny('[name="languages[]"]'), 2],
+            [hasAny('[name="other_cities[]"]') || hasChecked('[name="assignment_types[]"]') || form.dataset.hasAvailability === '1', 2],
+
+            [Number(val('[name="full_day_rate"]') || val('[name="one_day_rate"]') || val('[name="hourly_rate"]') || val('[name="half_day_rate"]') || 0) > 0, 6],
+            [Number(val('[name="full_day_rate"]') || val('[name="one_day_rate"]') || val('[name="hourly_rate"]') || val('[name="half_day_rate"]') || 0) > 0 && Number(val('[name="working_hours"]') || 0) > 0, 2],
+            [Number(val('[name="full_day_rate"]') || val('[name="one_day_rate"]') || val('[name="hourly_rate"]') || val('[name="half_day_rate"]') || 0) > 0 && (Boolean(val('[name="rehearsal_option"]')) || hasChecked('[name="has_multi_day_discount"]') || Number(val('[name="two_day_rate"]') || val('[name="rehearsal_rate"]') || 0) > 0), 2],
+
+            [form.dataset.hasUniform === '1' || hasAny('[name^="uniform["]'), 2],
+            [form.dataset.hasBlogs === '1' || (typeof userJourneyBlogs !== 'undefined' && Array.isArray(userJourneyBlogs) && userJourneyBlogs.length > 0), 2]
+        ];
+
+        let earned = 0;
+        let total = 0;
+        checks.forEach(([done, weight]) => {
+            total += weight;
+            if (done) earned += weight;
+        });
+
+        return total > 0 ? Math.round((earned / total) * 100) : 0;
+    }
+
+    function updateReviewButton() {
+        const pct = computeWeightedCompletionPct();
+        updateCompletionIndicator(pct);
     }
 
     const profileForm = document.getElementById('profile-main-form');
     if (profileForm) {
-        profileForm.dataset.hasPortfolio = @json($professional->profile_photo || count($professional->gallery_photos ?? []) > 0 ? '1' : '0');
+        profileForm.dataset.hasAvatar = @json(!empty(trim((string) $professional->profile_photo)) ? '1' : '0');
+        profileForm.dataset.hasGallery = @json(count(is_array($professional->gallery_photos) ? array_filter($professional->gallery_photos) : []) > 0 ? '1' : '0');
+        profileForm.dataset.hasCover = @json(!empty(trim((string) $professional->cover_photo)) ? '1' : '0');
+        profileForm.dataset.hasAvailability = @json(!empty($professional->availability_dates) || !empty($professional->other_cities) || !empty($professional->preferred_locations) || !empty($professional->assignment_types) ? '1' : '0');
+        profileForm.dataset.hasUniform = @json(!empty($professional->uniform) ? '1' : '0');
+        profileForm.dataset.hasBlogs = @json(!empty($professional->journey_blogs) ? '1' : '0');
         profileForm.addEventListener('input', updateReviewButton);
         profileForm.addEventListener('change', updateReviewButton);
-        updateReviewButton();
     }
 
     function uploadHeaderCover(input) {
@@ -2623,6 +2714,11 @@
                         if (coverContainer) {
                             coverContainer.style.background = '';
                         }
+                    }
+                    const profileForm = document.getElementById('profile-main-form');
+                    if (profileForm) profileForm.dataset.hasCover = '1';
+                    if (typeof data.completion_percentage === 'number') {
+                        updateCompletionIndicator(data.completion_percentage);
                     }
                 } catch(e) {}
                 const indicator = document.getElementById('autosave-indicator');
@@ -2721,12 +2817,16 @@
                     if (topNavImg && data.profile_photo_url) {
                         topNavImg.src = data.profile_photo_url;
                     }
+                    const profileForm = document.getElementById('profile-main-form');
+                    if (profileForm) {
+                        profileForm.dataset.hasAvatar = '1';
+                    }
+                    if (typeof data.completion_percentage === 'number') {
+                        updateCompletionIndicator(data.completion_percentage);
+                    } else if (typeof updateReviewButton === 'function') {
+                        updateReviewButton();
+                    }
                 } catch(e) {}
-                const profileForm = document.getElementById('profile-main-form');
-                if (profileForm) {
-                    profileForm.dataset.hasPortfolio = '1';
-                    if (typeof updateReviewButton === 'function') updateReviewButton();
-                }
                 const indicator = document.getElementById('autosave-indicator');
                 if (indicator) {
                     indicator.textContent = 'Avatar updated!';
@@ -2768,7 +2868,7 @@
                 <input type="text" name="education[${count}][institution]" placeholder="Institution / Organization" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 <input type="text" name="education[${count}][degree]" placeholder="Certification / Degree / Course" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
                     <label class="block text-[11px] font-extrabold text-slate-600 mb-1">From Date</label>
                     <input type="date" name="education[${count}][start_date]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
@@ -2777,17 +2877,18 @@
                     <label class="block text-[11px] font-extrabold text-slate-600 mb-1">To Date (Leave blank if Present)</label>
                     <input type="date" name="education[${count}][end_date]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
-            </div>
-            <div class="pt-2 border-t border-slate-200/70">
-                <label class="block text-[11px] font-extrabold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>📜 Certificate / Document (Seen Only by Admin)</span>
-                    <span class="text-[10px] text-slate-400">PDF, JPG, PNG max 10MB</span>
-                </label>
-                <input type="file" name="education_documents[${count}]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                    class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">📜 Certificate / Document <span class="font-normal text-slate-500">(Seen Only by Admin)</span></label>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="file" name="education_documents[${count}]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                            class="flex-1 min-w-0 text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                        <span class="text-[10px] text-slate-400 whitespace-nowrap">PDF, JPG, PNG max 10MB</span>
+                    </div>
+                </div>
             </div>
         `;
         wrapper.appendChild(div);
+        updateAddExpertiseButton();
     }
 
     function addExperienceRow() {
@@ -2804,17 +2905,30 @@
                     <span>✕</span> Remove
                 </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input type="text" name="experience_records[${count}][employer]" placeholder="Company / Client" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                <input type="text" name="experience_records[${count}][role]" placeholder="Role (e.g. Lead Usher, Audio Engineer)" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                <select name="experience_records[${count}][type]" class="bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
-                    <option value="Freelance / Project-based">Freelance / Project-based</option>
-                    <option value="Self-employed">Self-employed</option>
-                    <option value="Full-time">Full-time Contract</option>
-                    <option value="Part-time">Part-time</option>
-                </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Company</label>
+                    <input type="text" name="experience_records[${count}][employer]" placeholder="Company / Client" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Job Title</label>
+                    <input type="text" name="experience_records[${count}][role]" placeholder="Role (e.g. Lead Usher, Audio Engineer)" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Short Description</label>
+                    <input type="text" name="experience_records[${count}][description]" placeholder="Brief summary of responsibilities" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1"><span class="text-red-500">*</span> Engagement</label>
+                    <select name="experience_records[${count}][type]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
+                        <option value="Freelance / Project-based">Freelance / Project-based</option>
+                        <option value="Self-employed">Self-employed</option>
+                        <option value="Full-time">Full-time Contract</option>
+                        <option value="Part-time">Part-time</option>
+                    </select>
+                </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                 <div>
                     <label class="block text-[11px] font-extrabold text-slate-600 mb-1">From Date</label>
                     <input type="date" name="experience_records[${count}][start_date]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
@@ -2823,25 +2937,54 @@
                     <label class="block text-[11px] font-extrabold text-slate-600 mb-1">To Date (Leave blank if Present)</label>
                     <input type="date" name="experience_records[${count}][end_date]" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
-            </div>
-            <div class="pt-2 border-t border-slate-200/70">
-                <label class="block text-[11px] font-extrabold text-slate-700 mb-1 flex items-center justify-between">
-                    <span>📄 Experience Proof / Reference Letter (Seen Only by Admin)</span>
-                    <span class="text-[10px] text-slate-400">PDF, JPG, PNG max 10MB</span>
-                </label>
-                <input type="file" name="experience_documents[${count}]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                    class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                <div>
+                    <label class="block text-[11px] font-extrabold text-slate-700 mb-1">📄 Experience Proof / Reference Letter <span class="font-normal text-slate-500">(Seen Only by Admin)</span></label>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="file" name="experience_documents[${count}]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                            class="flex-1 min-w-0 text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer">
+                        <span class="text-[10px] text-slate-400 whitespace-nowrap">PDF, JPG, PNG max 10MB</span>
+                    </div>
+                </div>
             </div>
         `;
         wrapper.appendChild(div);
+        updateAddExpertiseButton();
+    }
+
+    function updateAddExpertiseButton() {
+        const wrapper = document.getElementById('expertises-cards-wrapper');
+        const btn = document.getElementById('add-expertise-btn');
+        if (!wrapper || !btn) return;
+        const visibleCount = Array.from(wrapper.children).filter((el) => !el.classList.contains('hidden')).length;
+        if (visibleCount >= 3) {
+            btn.classList.add('hidden');
+        } else {
+            btn.classList.remove('hidden');
+        }
+    }
+
+    function removeExpertiseRow(btnEl) {
+        const card = btnEl.closest('.expertise-card-item') || btnEl.closest('.p-4');
+        if (card) card.remove();
+        updateAddExpertiseButton();
     }
 
     function addExpertiseRow() {
         const wrapper = document.getElementById('expertises-cards-wrapper');
         if (!wrapper) return;
+        const hiddenCard = Array.from(wrapper.children).find((el) => el.classList.contains('hidden'));
+        if (hiddenCard) {
+            hiddenCard.classList.remove('hidden');
+            updateAddExpertiseButton();
+            return;
+        }
         const count = wrapper.children.length;
+        if (count >= 3) {
+            updateAddExpertiseButton();
+            return;
+        }
         const div = document.createElement('div');
-        div.className = 'p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5 text-xs';
+        div.className = 'expertise-card-item p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5 text-xs';
         div.innerHTML = `
             <div class="flex items-center gap-2">
                 <div class="w-28 shrink-0">
@@ -2869,7 +3012,7 @@
                     <input type="text" name="expertises[${count}][name]" placeholder="e.g. VIP Protocol & Diplomatic Ushering" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 font-bold outline-none focus:border-amber-500">
                 </div>
                 <div class="pt-4">
-                    <button type="button" onclick="this.closest('.p-4').remove()" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl font-bold" title="Remove">✕</button>
+                    <button type="button" onclick="removeExpertiseRow(this)" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl font-bold" title="Remove">✕</button>
                 </div>
             </div>
             <div>
@@ -2893,6 +3036,7 @@
             </div>
         `;
         wrapper.appendChild(div);
+        updateAddExpertiseButton();
     }
 
     function addRefereeRow() {
@@ -2900,63 +3044,54 @@
         if (!wrapper) return;
         const count = wrapper.children.length;
         const div = document.createElement('div');
-        div.className = 'referee-row p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3.5 text-xs';
+        div.className = 'referee-row p-4 sm:p-5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 text-xs';
         div.innerHTML = `
             <div class="flex items-center justify-between border-b border-slate-200/70 pb-2.5">
                 <span class="text-xs font-black text-slate-800">Reference #${count + 1}</span>
-                <span class="text-[10px] text-amber-700 font-bold bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                    📧 Email sent automatically upon saving
-                </span>
+                <button type="button" onclick="this.closest('.referee-row').remove()" class="text-rose-600 hover:text-rose-800 text-[11px] font-bold cursor-pointer">
+                    ✕ Remove
+                </button>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Full Name</label>
                     <input type="text" name="referees[${count}][name]" placeholder="Referee Full Name" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project Name</label>
+                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Company / Project</label>
                     <input type="text" name="referees[${count}][organization]" placeholder="e.g. Homeboyz Entertainment" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none font-bold">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together Period</label>
-                    <input type="text" name="referees[${count}][period]" placeholder="e.g. 2013–2014" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
-                </div>
-                <div>
-                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role With Referee</label>
-                    <input type="text" name="referees[${count}][crew_role]" placeholder="e.g. Sound Engineer" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                     <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Relationship / Title</label>
-                    <input type="text" name="referees[${count}][relationship]" placeholder="e.g. Technical Director, Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                    <input type="text" name="referees[${count}][relationship]" placeholder="e.g. Supervisor" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1 flex items-center justify-between">
-                        <span>Referee Email</span>
-                        <span class="text-[9px] text-[#FF7A00] font-black uppercase">Required for Verification</span>
-                    </label>
+                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Your Role</label>
+                    <input type="text" name="referees[${count}][crew_role]" placeholder="e.g. Sound Engineer" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Worked Together</label>
+                    <input type="text" name="referees[${count}][period]" placeholder="e.g. Jan–Dec 2023" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Referee Email <span class="text-rose-500">*</span></label>
                     <input type="email" name="referees[${count}][email]" placeholder="referee@example.com" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone Number (Private)</label>
+                    <label class="block text-[10px] font-extrabold text-slate-500 uppercase mb-1">Phone (Private)</label>
                     <input type="tel" name="referees[${count}][phone]" placeholder="+254 7..." class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 outline-none">
                 </div>
             </div>
-
-            <div class="flex items-center justify-between pt-2 border-t border-slate-200/60 flex-wrap gap-2">
-                <span class="text-[11px] font-bold text-slate-500 flex items-center gap-1.5">
-                    <span class="text-purple-600 font-black">🛡️</span>
-                    <span>Confidential (A verification email will be sent automatically when you save)</span>
-                </span>
-                <button type="button" onclick="this.closest('.referee-row').remove()" class="px-2.5 py-1 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg text-xs font-bold transition-all">
-                    ✕ Remove
-                </button>
-            </div>
         `;
         wrapper.appendChild(div);
+        updateAddExpertiseButton();
     }
 
     function resendRefereeVerification(index, btn) {
@@ -3472,6 +3607,11 @@
             },
             body: formData
         }).then(r => r.json()).then(data => {
+            const profileForm = document.getElementById('profile-main-form');
+            if (profileForm) profileForm.dataset.hasBlogs = Array.isArray(userJourneyBlogs) && userJourneyBlogs.length > 0 ? '1' : '0';
+            if (typeof data.completion_percentage === 'number') {
+                updateCompletionIndicator(data.completion_percentage);
+            }
             const indicator = document.getElementById('autosave-indicator');
             if (indicator) {
                 indicator.textContent = 'Theme applied!';
@@ -3518,7 +3658,7 @@
                         .replace('bg-slate-900 text-white border-slate-900 shadow-sm', 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100');
                 });
                 btn.className = btn.className
-                    .replace('bg-white text-slate-700 border-slate-200 hover:bg-slate-100', 'bg-slate-900 text-amber-400 border-slate-900 shadow-sm');
+                    .replace('bg-white text-slate-700 border-slate-200 hover:bg-slate-100', 'bg-slate-900 text-white border-slate-900 shadow-sm');
             }
         }
     }
@@ -3601,10 +3741,15 @@
             },
             body: formData
         }).then(r => r.json()).then(data => {
+            const profileForm = document.getElementById('profile-main-form');
+            if (profileForm) profileForm.dataset.hasUniform = '1';
+            if (typeof data.completion_percentage === 'number') {
+                updateCompletionIndicator(data.completion_percentage);
+            }
             if (saveBtnText) saveBtnText.textContent = 'Saved ✓';
             if (saveBtnIcon) saveBtnIcon.textContent = '✅';
             setTimeout(() => {
-                if (saveBtnText) saveBtnText.textContent = 'Save My Measurements';
+                if (saveBtnText) saveBtnText.textContent = 'Save';
                 if (saveBtnIcon) saveBtnIcon.textContent = '💾';
             }, 2500);
         }).catch(err => {
@@ -4015,6 +4160,11 @@
             },
             body: formData
         }).then(r => r.json()).then(data => {
+            const profileForm = document.getElementById('profile-main-form');
+            if (profileForm) profileForm.dataset.hasBlogs = Array.isArray(userJourneyBlogs) && userJourneyBlogs.length > 0 ? '1' : '0';
+            if (typeof data.completion_percentage === 'number') {
+                updateCompletionIndicator(data.completion_percentage);
+            }
             const indicator = document.getElementById('autosave-indicator');
             if (indicator) {
                 indicator.textContent = 'Blogs saved!';

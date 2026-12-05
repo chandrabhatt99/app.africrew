@@ -19,6 +19,7 @@ class AdminManagementTest extends TestCase
     {
         $admin = User::factory()->create(['is_admin' => true, 'role' => 'admin']);
 
+        
         $response = $this->actingAs($admin)->get('/admin/staffing-requests/create');
 
         $response->assertStatus(200);

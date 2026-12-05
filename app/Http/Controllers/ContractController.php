@@ -100,7 +100,7 @@ class ContractController extends Controller
                 'crew_signed_at' => now(),
                 'status' => $contract->client_signed_at ? 'completed' : 'crew_signed',
             ]);
-            $msg = "Agreement successfully digitally signed by Crew Member!";
+            $msg = "Agreement signed! The client has been informed of your acceptance, and we will keep reminding them to secure you by making a payment.";
         }
 
         return back()->with('success', $msg);

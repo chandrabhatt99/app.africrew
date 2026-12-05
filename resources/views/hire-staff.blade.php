@@ -4,6 +4,7 @@
 @php
     $loggedProfId = session('professional_id');
     $currentUser = auth()->user();
+    $isAuthenticatedUser = Auth::check();
     if (!$loggedProfId && $currentUser && ($currentUser->role === 'professional' || !in_array($currentUser->role, ['client', 'admin']))) {
         $loggedProfId = \App\Models\Professional::where('email', $currentUser->email)->value('id');
     }
@@ -27,10 +28,42 @@
     $crewFirstName = $primaryProf ? strtok($primaryProf->full_name, ' ') : 'Patrick';
     $crewRole = $primaryProf ? strtoupper($primaryProf->category ?? 'Professional Event Usher') : 'PROFESSIONAL EVENT USHER';
     $avatarSrc = ($primaryProf && $primaryProf->profile_photo) ? get_storage_url($primaryProf->profile_photo) : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400';
-    $eventDate = request('event_date', date('d October Y', strtotime('+3 days')));
+    $defaultFromTs = strtotime('+3 days');
+    $rawEventDateInput = old('event_date', request('event_date', request('dates', date('d M Y', $defaultFromTs))));
+    $initialFromTs = $defaultFromTs;
+    $initialToTs = $defaultFromTs;
+
+    if (is_string($rawEventDateInput) && trim($rawEventDateInput) !== '') {
+        $cleanedDateInput = trim(preg_replace('/\s*\(.*?\)/', '', $rawEventDateInput));
+        if (str_contains($cleanedDateInput, ' - ')) {
+            [$rawStart, $rawEnd] = array_pad(explode(' - ', $cleanedDateInput, 2), 2, '');
+            $parsedStart = strtotime(trim($rawStart));
+            $parsedEnd = strtotime(trim($rawEnd));
+            if ($parsedStart) {
+                $initialFromTs = $parsedStart;
+                $initialToTs = ($parsedEnd && $parsedEnd >= $parsedStart) ? $parsedEnd : $parsedStart;
+            }
+        } else {
+            $parsedSingle = strtotime($cleanedDateInput);
+            if ($parsedSingle) {
+                $initialFromTs = $parsedSingle;
+                $initialToTs = $parsedSingle;
+            }
+        }
+    }
+
+    $initialFromDate = old('event_from_date', date('d M Y', $initialFromTs));
+    $initialToDate = old('event_to_date', date('d M Y', $initialToTs));
+    $eventDate = ($initialFromDate === $initialToDate)
+        ? $initialFromDate
+        : ($initialFromDate . ' - ' . $initialToDate);
     $locationStr = request('location', ($primaryProf ? ($primaryProf->city . ', ' . ($primaryProf->country ?? 'Kenya')) : 'Nairobi, Kenya'));
     $serviceStr = request('category', ($primaryProf->category ?? 'Corporate Event Ushering'));
     $baseDailyRate = $primaryProf ? ($primaryProf->full_day_rate ?: ($primaryProf->one_day_rate ?: 3500)) : 3500;
+    $initialRateType = old('rate_type', 'negotiable') === 'fixed' ? 'fixed' : 'negotiable';
+    $initialDailyRate = (float) (old('daily_rate') ?: $baseDailyRate);
+    $initialDaysCount = max(1, (int) round(($initialToTs - $initialFromTs) / 86400) + 1);
+    $initialTotalBudget = (float) (old('budget') ?: ($initialDailyRate * $initialDaysCount * max(1, $profs->count())));
 @endphp
 
 <div class="bg-[#FAF9F6] text-slate-900 min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
@@ -41,18 +74,20 @@
             <!-- Step Indicators -->
             <div class="flex items-center gap-2 sm:gap-6 overflow-x-auto py-1 scrollbar-none">
                 
-                <!-- Step 1 -->
-                <div id="step-nav-1" onclick="goToStep(1)" class="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0">
-                    <div id="step-nav-badge-1" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-r from-orange-500 via-pink-500 to-rose-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md shadow-pink-500/20 transition-all">
-                        1
+                @unless($isAuthenticatedUser)
+                    <!-- Step 1 -->
+                    <div id="step-nav-1" onclick="goToStep(1)" class="flex items-center gap-2 sm:gap-3 cursor-pointer group shrink-0">
+                        <div id="step-nav-badge-1" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-r from-orange-500 via-pink-500 to-rose-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center shadow-md shadow-pink-500/20 transition-all">
+                            1
+                        </div>
+                        <div>
+                            <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400 block leading-tight">STEP 1</span>
+                            <span id="step-nav-text-1" class="text-xs sm:text-sm font-black text-slate-900 block leading-tight">Account Setup</span>
+                        </div>
                     </div>
-                    <div>
-                        <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-400 block leading-tight">STEP 1</span>
-                        <span id="step-nav-text-1" class="text-xs sm:text-sm font-black text-slate-900 block leading-tight">Account Setup</span>
-                    </div>
-                </div>
 
-                <div class="w-8 sm:w-12 h-0.5 bg-slate-200 rounded-full shrink-0"></div>
+                    <div class="w-8 sm:w-12 h-0.5 bg-slate-200 rounded-full shrink-0"></div>
+                @endunless
 
                 <!-- Step 2 -->
                 <div id="step-nav-2" onclick="goToStep(2)" class="flex items-center gap-2 sm:gap-3 cursor-pointer group opacity-60 hover:opacity-100 transition-all shrink-0">
@@ -91,13 +126,6 @@
                     </div>
                 </div>
 
-            </div>
-
-            <!-- Logo -->
-            <div class="shrink-0 flex items-center gap-2">
-                <a href="{{ url('/') }}" class="flex items-center text-decoration-none group">
-                    <img src="{{ asset('images/africrew_logo.png') }}" alt="AfriCrew" class="h-8 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform duration-200">
-                </a>
             </div>
         </div>
 
@@ -144,9 +172,9 @@
 
 
             <!-- ========================================================= -->
-            <!-- STEP 1: ACCOUNT SIGN IN / CONTACT DETAILS (PDF PAGE 5) -->
+            <!-- STEP 1: ACCOUNT SETUP (PDF PAGE 5) -->
             <!-- ========================================================= -->
-            <div id="step-container-1" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div id="step-container-1" class="{{ $isAuthenticatedUser ? 'hidden' : 'grid' }} grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 <!-- Left Main Content Card -->
                 <div class="lg:col-span-8 bg-white border border-slate-100 rounded-[32px] p-8 sm:p-12 shadow-xl shadow-slate-200/40 space-y-8">
@@ -157,14 +185,11 @@
                             STEP 01 OF 04
                         </span>
                         <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-                            Let’s start with your details.
+                            Continue with your account.
                         </h1>
-                        <p class="text-slate-500 text-sm sm:text-base font-normal mt-2 leading-relaxed">
-                            Already have an AfriCrew account? <a href="{{ route('client.login') }}" class="text-rose-500 font-extrabold underline hover:text-rose-600">Sign in</a>. New here? Enter your email and details below and we'll guide you through the rest without losing your hiring request.
-                        </p>
                     </div>
 
-                    <!-- Social Login Options (Google & Facebook) -->
+                    <!-- Social Login Options (Google & LinkedIn) -->
                     <div class="space-y-3 pt-1">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <a href="{{ route('social.redirect', ['provider' => 'google', 'type' => 'hire']) }}" class="w-full bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs sm:text-sm border border-slate-200/90 rounded-2xl py-3.5 px-4 flex items-center justify-center gap-3 shadow-xs hover:shadow-sm transition-all group cursor-pointer text-decoration-none">
@@ -177,11 +202,11 @@
                                 <span>Continue with Google</span>
                             </a>
 
-                            <a href="{{ route('social.redirect', ['provider' => 'facebook', 'type' => 'hire']) }}" class="w-full bg-[#1877F2] hover:bg-[#166FE5] text-white font-extrabold text-xs sm:text-sm border border-transparent rounded-2xl py-3.5 px-4 flex items-center justify-center gap-3 shadow-xs hover:shadow-sm transition-all cursor-pointer text-decoration-none">
-                                <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
-                                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+                            <a href="{{ route('social.redirect', ['provider' => 'linkedin', 'type' => 'hire']) }}" class="w-full bg-[#0A66C2] hover:bg-[#004182] text-white font-extrabold text-xs sm:text-sm border border-transparent rounded-2xl py-3.5 px-4 flex items-center justify-center gap-3 shadow-xs hover:shadow-sm transition-all cursor-pointer text-decoration-none">
+                                <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.124 2.062 2.062 0 0 1 0 4.124zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
                                 </svg>
-                                <span>Continue with Facebook</span>
+                                <span>Continue with LinkedIn</span>
                             </a>
                         </div>
 
@@ -218,51 +243,7 @@
                         </div>
                     </div>
 
-                    <!-- Contact & Account Information -->
-                    <div class="p-6 rounded-2xl bg-[#FAF9F6] border border-slate-200/80 space-y-4">
-                        <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Contact & Account Details</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Full Name *</label>
-                                <input type="text" id="full_name" name="full_name" value="{{ old('full_name', Auth::check() ? Auth::user()->name : '') }}" required placeholder="e.g. Sarah Jenkins" oninput="syncSidebarValues()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Phone Number *</label>
-                                <input type="text" id="phone" name="phone" value="{{ old('phone', Auth::check() ? Auth::user()->phone : '') }}" required placeholder="+254 700 000 000" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
-                            </div>
-                        </div>
-
-                        @guest
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200/60">
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1">Create Password *</label>
-                                    <div class="relative">
-                                        <input type="password" id="password" name="password" data-password-strength required minlength="8" placeholder="At least 8 characters" class="w-full bg-white border border-slate-200 rounded-xl px-4 pr-12 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
-                                        @include('components.password-visibility', ['inputId' => 'password'])
-                                    </div>
-                                    @include('components.password-strength-checklist', ['inputId' => 'password'])
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-bold text-slate-600 mb-1">Confirm Password *</label>
-                                    <div class="relative">
-                                        <input type="password" id="password_confirmation" name="password_confirmation" required placeholder="Re-enter password" class="w-full bg-white border border-slate-200 rounded-xl px-4 pr-12 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
-                                        @include('components.password-visibility', ['inputId' => 'password_confirmation', 'label' => 'password confirmation'])
-                                    </div>
-                                </div>
-                            </div>
-                        @else
-                            <div class="text-xs text-emerald-600 font-bold flex items-center gap-1.5 pt-1">
-                                <span>✓</span>
-                                <span>Logged in as {{ Auth::user()->name }} (Account details pre-filled)</span>
-                            </div>
-                        @endguest
-                    </div>
-
-                    <div class="pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
-                        <div class="flex items-center gap-1.5">
-                            <span>🔒</span>
-                            <span>Authentication happens inside this order form.</span>
-                        </div>
+                    <div class="pt-4 border-t border-slate-100 flex items-center justify-end text-xs text-slate-400">
                         <button type="button" onclick="goToStep(2)" class="text-slate-400 hover:text-rose-500 font-extrabold flex items-center gap-1">
                             <span>Continue to project</span>
                             <span>→</span>
@@ -323,10 +304,6 @@
                                 <span id="sidebar-location" class="font-extrabold text-slate-800 text-sm block mt-0.5">{{ $locationStr }}</span>
                             </div>
 
-                            <div>
-                                <span class="text-[10px] font-extrabold uppercase text-slate-400 block tracking-wider">OFFER / BUDGET</span>
-                                <span id="sidebar-budget" class="font-extrabold text-emerald-600 text-sm block mt-0.5">KES {{ number_format($baseDailyRate) }} (Negotiable)</span>
-                            </div>
                         </div>
 
                         <!-- Talent Quote Box -->
@@ -355,7 +332,7 @@
             <!-- ========================================================= -->
             <!-- STEP 2: PROJECT DETAILS (PDF PAGE 6 DYNAMIC GREETING SPECIFICATION) -->
             <!-- ========================================================= -->
-            <div id="step-container-2" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div id="step-container-2" class="{{ $isAuthenticatedUser ? 'grid' : 'hidden' }} grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 <!-- Left Main Form Card -->
                 <div class="lg:col-span-8 bg-white border border-slate-100 rounded-[32px] p-8 sm:p-12 shadow-xl shadow-slate-200/40 space-y-8">
@@ -383,6 +360,50 @@
                         </p>
                     </div>
 
+                    @if($isAuthenticatedUser)
+                        <input type="hidden" id="full_name" name="full_name" value="{{ $currentUser->name }}">
+                        @if($currentUser->phone)
+                            <input type="hidden" id="phone" name="phone" value="{{ $currentUser->phone }}">
+                        @else
+                            <div class="p-6 rounded-2xl bg-[#FAF9F6] border border-slate-200/80">
+                                <label class="block text-xs font-bold text-slate-600 mb-1">Phone Number *</label>
+                                <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" required placeholder="+254 700 000 000" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
+                            </div>
+                        @endif
+                    @else
+                        <div class="p-6 rounded-2xl bg-[#FAF9F6] border border-slate-200/80 space-y-4">
+                            <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Contact & Account Details</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Full Name *</label>
+                                    <input type="text" id="full_name" name="full_name" value="{{ old('full_name') }}" required placeholder="e.g. Sarah Jenkins" oninput="syncSidebarValues()" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Phone Number *</label>
+                                    <input type="tel" id="phone" name="phone" value="{{ old('phone') }}" required placeholder="+254 700 000 000" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200/60">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Create Password *</label>
+                                    <div class="relative">
+                                        <input type="password" id="password" name="password" data-password-strength required minlength="8" placeholder="At least 8 characters" class="w-full bg-white border border-slate-200 rounded-xl px-4 pr-12 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
+                                        @include('components.password-visibility', ['inputId' => 'password'])
+                                    </div>
+                                    @include('components.password-strength-checklist', ['inputId' => 'password'])
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-600 mb-1">Confirm Password *</label>
+                                    <div class="relative">
+                                        <input type="password" id="password_confirmation" name="password_confirmation" required placeholder="Re-enter password" class="w-full bg-white border border-slate-200 rounded-xl px-4 pr-12 py-3 text-sm text-slate-900 outline-none focus:border-rose-500">
+                                        @include('components.password-visibility', ['inputId' => 'password_confirmation', 'label' => 'password confirmation'])
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="space-y-6">
                         
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -409,31 +430,46 @@
                             </div>
                         </div>
 
-                        <!-- Date & Location -->
+                        <!-- Date (From & To) & Location -->
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
                             <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center justify-between">
-                                    <span>EVENT DATE(S) <span class="text-rose-500">*</span></span>
-                                    <span id="event_days_badge" class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">1 Day</span>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                                    FROM DATE <span class="text-rose-500">*</span>
                                 </label>
                                 <div class="relative">
                                     <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none">📅</span>
-                                    <input type="text" id="event_date" name="event_date" value="{{ old('event_date', request('dates', date('d M Y', strtotime('+3 days')))) }}" required
-                                        placeholder="Select date(s)..."
-                                        onchange="syncSidebarValues()"
+                                    <input type="text" id="event_from_date" name="event_from_date" value="{{ $initialFromDate }}" required readonly
+                                        placeholder="Select From date..."
+                                        onchange="syncDateRangeFromInputs()"
                                         class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl pl-11 pr-5 py-4 text-slate-900 text-sm outline-none focus:border-rose-500 focus:bg-white transition-all cursor-pointer font-extrabold">
                                 </div>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                                    LOCATION / VENUE <span class="text-rose-500">*</span>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center justify-between">
+                                    <span>TO DATE <span class="text-rose-500">*</span></span>
+                                    <span id="event_days_badge" class="text-[10px] font-black text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">{{ $initialDaysCount }} {{ $initialDaysCount === 1 ? 'Day' : 'Days' }}</span>
                                 </label>
-                                <input type="text" id="location" name="location" value="{{ old('location', $locationStr) }}" required
-                                    placeholder="e.g. Nairobi, Kenya"
-                                    oninput="syncSidebarValues()"
-                                    class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm placeholder-slate-400 outline-none focus:border-rose-500 focus:bg-white transition-all font-extrabold">
+                                <div class="relative">
+                                    <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none">📅</span>
+                                    <input type="text" id="event_to_date" name="event_to_date" value="{{ $initialToDate }}" required readonly
+                                        placeholder="Select To date..."
+                                        onchange="syncDateRangeFromInputs()"
+                                        class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl pl-11 pr-5 py-4 text-slate-900 text-sm outline-none focus:border-rose-500 focus:bg-white transition-all cursor-pointer font-extrabold">
+                                </div>
                             </div>
+
+                            <input type="hidden" id="event_date" name="event_date" value="{{ old('event_date', $eventDate) }}" required readonly>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
+                                LOCATION / VENUE <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="location" name="location" value="{{ old('location', $locationStr) }}" required
+                                placeholder="e.g. Nairobi, Kenya"
+                                oninput="syncSidebarValues()"
+                                class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm placeholder-slate-400 outline-none focus:border-rose-500 focus:bg-white transition-all font-extrabold">
                         </div>
 
                         <!-- Rate & Negotiation Price Section -->
@@ -499,14 +535,14 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center pt-1">
                                 <div>
                                     <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                                        <span id="rate_input_label">OFFERED NEGOTIATION RATE (PER DAY / CREW)</span> <span class="text-rose-500">*</span>
+                                        <span id="rate_input_label">{{ $initialRateType === 'fixed' ? 'FIXED RATE (PER DAY / CREW)' : 'OFFERED NEGOTIATION RATE (PER DAY / CREW)' }}</span> <span class="text-rose-500">*</span>
                                     </label>
                                     <div class="relative">
                                         <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-xs font-black pointer-events-none">KES</span>
                                         <input type="number" id="offered_daily_rate" name="daily_rate_input" value="{{ old('daily_rate', $baseDailyRate) }}" min="500" step="100" required
                                             placeholder="{{ $baseDailyRate }}"
                                             oninput="syncSidebarValues()"
-                                            class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl pl-13 pr-5 py-4 text-slate-900 text-sm outline-none focus:border-amber-500 focus:bg-white transition-all font-black">
+                                            class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl pl-14 pr-5 py-4 text-slate-900 text-sm outline-none focus:border-amber-500 focus:bg-white transition-all font-black">
                                     </div>
                                     <div class="flex items-center gap-2 mt-2">
                                         <span class="text-[11px] text-slate-400">Quick set:</span>
@@ -576,9 +612,11 @@
 
                     <!-- Navigation Footer -->
                     <div class="pt-6 border-t border-slate-100 flex items-center justify-between">
-                        <button type="button" onclick="goToStep(1)" class="text-slate-500 font-bold text-sm hover:text-slate-900 transition-all">
-                            Back
-                        </button>
+                        @unless($isAuthenticatedUser)
+                            <button type="button" onclick="goToStep(1)" class="text-slate-500 font-bold text-sm hover:text-slate-900 transition-all">
+                                Back
+                            </button>
+                        @endunless
 
                         <button type="button" onclick="goToStep(3)" class="px-8 py-4 rounded-full bg-gradient-to-r from-amber-400 via-rose-500 to-pink-500 text-white font-extrabold text-sm shadow-lg shadow-pink-500/25 hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer">
                             <span>NEXT STEP</span>
@@ -609,10 +647,6 @@
                             <div class="flex justify-between items-center py-1">
                                 <span class="text-slate-400 font-bold">Date</span>
                                 <span class="font-extrabold text-slate-800" id="sidebar2-date">{{ $eventDate }}</span>
-                            </div>
-                            <div class="flex justify-between items-center py-1">
-                                <span class="text-slate-400 font-bold">Budget</span>
-                                <span class="font-extrabold text-emerald-600" id="sidebar2-budget">KES {{ number_format($baseDailyRate) }}</span>
                             </div>
                             <div class="flex justify-between items-center py-1">
                                 <span class="text-slate-400 font-bold">Email</span>
@@ -713,10 +747,6 @@
                                 <span class="text-slate-400 font-bold">Duties</span>
                                 <span class="font-extrabold text-slate-800" id="sidebar3-duties">Registration Lead</span>
                             </div>
-                            <div class="flex justify-between items-center">
-                                <span class="text-slate-400 font-bold">Budget</span>
-                                <span class="font-extrabold text-emerald-600" id="sidebar3-budget">KES {{ number_format($baseDailyRate) }}</span>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -764,7 +794,7 @@
                         <div class="bg-[#FAF9F6] border border-slate-200/70 rounded-2xl p-4 space-y-1">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">SCHEDULE & DATES</span>
                             <div id="review-date" class="font-extrabold text-slate-900 text-xs truncate">Select dates</div>
-                            <span id="event_days_badge" class="inline-block bg-amber-100 text-amber-900 font-black text-[10px] px-2 py-0.5 rounded-full mt-1">1 Day</span>
+                            <span id="review-event-days-badge" class="inline-block bg-amber-100 text-amber-900 font-black text-[10px] px-2 py-0.5 rounded-full mt-1">1 Day</span>
                         </div>
 
                         <!-- Venue / Location -->
@@ -791,8 +821,8 @@
                             <div>
                                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">OFFERED RATE & PRICING</span>
                                 <div class="flex items-center gap-2 mt-0.5">
-                                    <span id="review-daily-rate" class="font-black text-slate-900 text-sm">KES {{ number_format($baseDailyRate) }} / Day</span>
-                                    <span id="review-rate-type" class="text-[10px] font-black text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-md border border-amber-200">Negotiable Price</span>
+                                    <span id="review-daily-rate" class="font-black text-slate-900 text-sm">KES {{ number_format($initialDailyRate) }} / Day</span>
+                                    <span id="review-rate-type" class="text-[10px] font-black {{ $initialRateType === 'fixed' ? 'text-emerald-800 bg-emerald-100 border-emerald-200' : 'text-amber-800 bg-amber-100 border-amber-200' }} px-2.5 py-0.5 rounded-md border">{{ $initialRateType === 'fixed' ? 'Fixed Rate' : 'Negotiable Price' }}</span>
                                 </div>
                                 <span class="text-[11px] text-slate-500 font-medium">Crew will review and accept your offer or discuss terms directly with you in chat.</span>
                             </div>
@@ -801,7 +831,7 @@
                         <div class="sm:text-right bg-white sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-emerald-100 w-full sm:w-auto">
                             <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">ESTIMATED TOTAL BUDGET</span>
                             <div id="review-total-budget" class="text-base sm:text-lg font-black text-emerald-700">
-                                KES {{ number_format($baseDailyRate) }} Total
+                                KES {{ number_format($initialTotalBudget) }} Total
                             </div>
                             <span id="review-budget-sub" class="text-[10px] text-slate-400 font-medium block">
                                 1 Day × 1 Crew Member
@@ -897,14 +927,15 @@
 </div>
 
 <script>
-let currentStep = 1;
+const isAuthenticatedUser = @json($isAuthenticatedUser);
+let currentStep = isAuthenticatedUser ? 2 : 1;
 
 function goToStep(step) {
+    if (isAuthenticatedUser && step === 1) return;
+
     if (step > currentStep) {
         if (currentStep === 1) {
             const emailVal = document.getElementById('email_step1')?.value.trim();
-            const nameVal = document.getElementById('full_name')?.value.trim();
-            const phoneVal = document.getElementById('phone')?.value.trim();
 
             if (!emailVal || !emailVal.includes('@')) {
                 Swal.fire({
@@ -915,6 +946,14 @@ function goToStep(step) {
                 });
                 return;
             }
+        } else if (currentStep === 2) {
+            const nameVal = document.getElementById('full_name')?.value.trim();
+            const phoneVal = document.getElementById('phone')?.value.trim();
+            const eventName = document.getElementById('event_name')?.value.trim();
+            const fromDateVal = document.getElementById('event_from_date')?.value.trim();
+            const toDateVal = document.getElementById('event_to_date')?.value.trim();
+            const location = document.getElementById('location')?.value.trim();
+
             if (!nameVal || !phoneVal) {
                 Swal.fire({
                     icon: 'warning',
@@ -924,15 +963,20 @@ function goToStep(step) {
                 });
                 return;
             }
-        } else if (currentStep === 2) {
-            const eventName = document.getElementById('event_name')?.value.trim();
-            const location = document.getElementById('location')?.value.trim();
-
             if (!eventName) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Event Name Required',
                     text: 'Please specify the name of your event.',
+                    confirmButtonColor: '#F43F5E'
+                });
+                return;
+            }
+            if (!fromDateVal || !toDateVal) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Event Dates Required',
+                    text: 'Please select both From Date and To Date for your event.',
                     confirmButtonColor: '#F43F5E'
                 });
                 return;
@@ -987,7 +1031,7 @@ function goToStep(step) {
     window.scrollTo({ top: 100, behavior: 'smooth' });
 }
 
-let currentRateType = 'negotiable';
+let currentRateType = @json($initialRateType);
 
 function setRateType(type) {
     currentRateType = type;
@@ -1021,16 +1065,48 @@ function setQuickRate(amount) {
     }
 }
 
-let calculatedDaysCount = 1;
+let calculatedDaysCount = {{ $initialDaysCount }};
+
+function syncDateRangeFromInputs() {
+    const fromInput = document.getElementById('event_from_date');
+    const toInput = document.getElementById('event_to_date');
+    const eventDateInput = document.getElementById('event_date');
+
+    const fromVal = fromInput?.value.trim() || '';
+    const toVal = toInput?.value.trim() || '';
+
+    if (eventDateInput) {
+        if (fromVal && toVal) {
+            eventDateInput.value = fromVal === toVal ? fromVal : `${fromVal} - ${toVal}`;
+        } else {
+            eventDateInput.value = fromVal || toVal;
+        }
+    }
+
+    syncSidebarValues();
+}
 
 function getSelectedDaysCount() {
-    if (window.fpStaffPicker && window.fpStaffPicker.selectedDates && window.fpStaffPicker.selectedDates.length > 0) {
-        if (window.fpStaffPicker.selectedDates.length === 2) {
-            const diffMs = Math.abs(window.fpStaffPicker.selectedDates[1].getTime() - window.fpStaffPicker.selectedDates[0].getTime());
-            return Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
-        }
-        return 1;
+    const start = window.fpFromPicker?.selectedDates?.[0];
+    const end = window.fpToPicker?.selectedDates?.[0];
+    if (start && end) {
+        const startUtc = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+        const endUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+        return Math.max(1, Math.round((endUtc - startUtc) / 86400000) + 1);
     }
+
+    const fromVal = document.getElementById('event_from_date')?.value.trim();
+    const toVal = document.getElementById('event_to_date')?.value.trim();
+    if (fromVal && toVal) {
+        const d1 = new Date(fromVal);
+        const d2 = new Date(toVal);
+        if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
+            const startUtc = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+            const endUtc = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+            return Math.max(1, Math.round((endUtc - startUtc) / 86400000) + 1);
+        }
+    }
+
     const dateInput = document.getElementById('event_date');
     if (dateInput && dateInput.value) {
         const val = dateInput.value;
@@ -1043,8 +1119,9 @@ function getSelectedDaysCount() {
             const d1 = new Date(parts[0].trim());
             const d2 = new Date(parts[1].trim());
             if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
-                const diffMs = Math.abs(d2.getTime() - d1.getTime());
-                return Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
+                const startUtc = Date.UTC(d1.getFullYear(), d1.getMonth(), d1.getDate());
+                const endUtc = Date.UTC(d2.getFullYear(), d2.getMonth(), d2.getDate());
+                return Math.max(1, Math.round((endUtc - startUtc) / 86400000) + 1);
             }
         }
     }
@@ -1099,6 +1176,8 @@ function syncSidebarValues() {
 
     const eventDaysBadge = document.getElementById('event_days_badge');
     if (eventDaysBadge) eventDaysBadge.textContent = dur.badge;
+    const reviewEventDaysBadge = document.getElementById('review-event-days-badge');
+    if (reviewEventDaysBadge) reviewEventDaysBadge.textContent = dur.badge;
 
     const calcDisplay = document.getElementById('calculated_duration_display');
     if (calcDisplay) calcDisplay.textContent = dur.display;
@@ -1171,20 +1250,12 @@ function syncSidebarValues() {
     const sidebarDuration = document.getElementById('sidebar-duration');
     const sidebar2Duration = document.getElementById('sidebar2-duration');
     const sidebar3Duration = document.getElementById('sidebar3-duration');
-    const sidebarBudget = document.getElementById('sidebar-budget');
-    const sidebar2Budget = document.getElementById('sidebar2-budget');
-    const sidebar3Budget = document.getElementById('sidebar3-budget');
-
     if (sidebarEmail) sidebarEmail.textContent = email;
     if (sidebarEvent) sidebarEvent.textContent = eventName;
     if (sidebarDuties) sidebarDuties.textContent = duties;
     if (sidebarDuration) sidebarDuration.textContent = dur.display;
     if (sidebar2Duration) sidebar2Duration.textContent = dur.display;
     if (sidebar3Duration) sidebar3Duration.textContent = dur.display;
-
-    if (sidebarBudget) sidebarBudget.textContent = `KES ${totalBudget.toLocaleString()} (${currentRateType === 'negotiable' ? 'Negotiable' : 'Fixed'})`;
-    if (sidebar2Budget) sidebar2Budget.textContent = `KES ${totalBudget.toLocaleString()}`;
-    if (sidebar3Budget) sidebar3Budget.textContent = `KES ${totalBudget.toLocaleString()}`;
 
     if (dateVal) {
         const sidebarDate = document.getElementById('sidebar-date');
@@ -1217,23 +1288,49 @@ function handleFileSelected(input) {
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    setRateType(currentRateType);
+    goToStep(currentStep);
+
     if (typeof flatpickr !== 'undefined') {
-        window.fpStaffPicker = flatpickr('#event_date', {
-            mode: 'multiple',
+        const minEventDate = new Date();
+        minEventDate.setHours(0, 0, 0, 0);
+        minEventDate.setDate(minEventDate.getDate() + 1);
+
+        const initialFromValue = document.getElementById('event_from_date')?.value || minEventDate;
+        const initialToValue = document.getElementById('event_to_date')?.value || initialFromValue;
+
+        window.fpToPicker = flatpickr('#event_to_date', {
             dateFormat: 'd M Y',
-            conjunction: ', ',
-            minDate: new Date(Date.now() + 6 * 60 * 60 * 1000),
-            onChange: function(selectedDates, dateStr, instance) {
-                calculatedDaysCount = Math.max(1, selectedDates.length);
-                if (selectedDates.length > 0) {
-                    const formattedList = selectedDates.map(d => instance.formatDate(d, 'd M Y')).join(', ');
-                    instance.input.value = `${formattedList} (${calculatedDaysCount} ${calculatedDaysCount === 1 ? 'Day' : 'Days'})`;
+            minDate: initialFromValue,
+            defaultDate: initialToValue,
+            onChange: function(selectedDates) {
+                if (selectedDates[0] && window.fpFromPicker) {
+                    const fromSelected = window.fpFromPicker.selectedDates?.[0];
+                    if (!fromSelected || selectedDates[0] < fromSelected) {
+                        window.fpFromPicker.setDate(selectedDates[0], false);
+                    }
                 }
-                syncSidebarValues();
+                syncDateRangeFromInputs();
+            }
+        });
+
+        window.fpFromPicker = flatpickr('#event_from_date', {
+            dateFormat: 'd M Y',
+            minDate: minEventDate,
+            defaultDate: initialFromValue,
+            onChange: function(selectedDates) {
+                if (selectedDates[0] && window.fpToPicker) {
+                    window.fpToPicker.set('minDate', selectedDates[0]);
+                    const toSelected = window.fpToPicker.selectedDates?.[0];
+                    if (!toSelected || toSelected < selectedDates[0]) {
+                        window.fpToPicker.setDate(selectedDates[0], false);
+                    }
+                }
+                syncDateRangeFromInputs();
             }
         });
     }
-    syncSidebarValues();
+    syncDateRangeFromInputs();
 });
 </script>
 @endsection

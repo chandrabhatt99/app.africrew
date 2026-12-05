@@ -61,8 +61,16 @@ class CrewVerificationAndReviewTest extends TestCase
         Mail::fake();
 
         $professional = $this->createProfessional([
+            'gender' => 'Female',
+            'date_of_birth' => '1996-05-10',
+            'profile_photo' => 'professionals/avatars/test.jpg',
+            'gallery_photos' => ['professionals/gallery/photo1.jpg'],
             'about' => 'Experienced event crew member',
             'skills' => 'Guest support',
+            'experience_records' => [['employer' => 'AfriCrew Events', 'role' => 'Host']],
+            'education' => [['institution' => 'Strathmore', 'degree' => 'Hospitality']],
+            'full_day_rate' => 5000,
+            'working_hours' => 8,
         ]);
 
         $this->assertGreaterThanOrEqual(60, $professional->completion_percentage);

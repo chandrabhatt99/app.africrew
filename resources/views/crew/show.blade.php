@@ -1104,7 +1104,7 @@ html { scroll-behavior:smooth; }
                     </div>
 
                     @if($isSelf)
-                        <a href="{{ route('professional.profile') }}" class="connect" style="background:#0F172A;color:#FFFFFF;text-decoration:none;">
+                        <a href="{{ route('professional.profile') }}" class="connect brand-gradient" style="background:#0F172A;color:#FFFFFF;text-decoration:none;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -1478,27 +1478,39 @@ html { scroll-behavior:smooth; }
                 <input type="hidden" id="serviceSelect" value="{{ count($backendExpertises) ? $backendExpertises[0]['name'] : $role }}">
 
                 <label>Date of the Gig / Event</label>
-                <div id="dateTrigger" style="position:relative;border:1px solid #E2E8F0;border-radius:14px;padding:9px 12px;cursor:pointer;background:var(--surface);display:flex;justify-content:space-between;align-items:center;">
-                    <span id="dateTriggerText" style="font-weight:600;font-size:14px;">Select Event day/s</span>
-                    <span style="font-size:12px;color:var(--muted)">▼</span>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <div id="fromDateTrigger" role="button" tabindex="0" style="position:relative;border:1px solid #E2E8F0;border-radius:14px;padding:8px 11px;cursor:pointer;background:var(--surface);transition:border-color 0.2s;">
+                        <span style="display:block;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-bottom:2px;">From Date</span>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                            <span id="fromDateText" style="font-weight:700;font-size:12.5px;color:var(--ink);">Select date</span>
+                            <span style="font-size:11px;color:var(--muted)">📅</span>
+                        </div>
+                    </div>
+                    <div id="toDateTrigger" role="button" tabindex="0" style="position:relative;border:1px solid #E2E8F0;border-radius:14px;padding:8px 11px;cursor:pointer;background:var(--surface);transition:border-color 0.2s;">
+                        <span style="display:block;font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-bottom:2px;">To Date</span>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                            <span id="toDateText" style="font-weight:700;font-size:12.5px;color:var(--ink);">Select date</span>
+                            <span style="font-size:11px;color:var(--muted)">📅</span>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Mini Multi-Date Calendar Picker -->
+                <!-- Mini Date Range Calendar Picker -->
                 <div id="miniCal" style="display:none;margin-top:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface);">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                         <button type="button" id="calPrev" style="background:none;border:0;font-weight:bold;color:var(--ink);cursor:pointer;">◀</button>
-                        <strong id="calMonthYear" style="font-size:13px">November 2026</strong>
+                        <strong id="calMonthYear" style="font-size:13px">December 2026</strong>
                         <button type="button" id="calNext" style="background:none;border:0;font-weight:bold;color:var(--ink);cursor:pointer;">▶</button>
                     </div>
                     <div id="calGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px"></div>
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-                        <small id="calHint" style="color:var(--muted)">Tap multiple days</small>
-                        <button type="button" id="calDone" style="background:linear-gradient(90deg,#FD8804,#FC0464);color:#fff;border:0;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:800;cursor:pointer;">Next →</button>
+                        <small id="calHint" style="color:var(--muted)">Select From date, then To date</small>
+                        <button type="button" id="calDone" style="background:linear-gradient(90deg,#FD8804,#FC0464);color:#fff;border:0;border-radius:99px;padding:8px 16px;font-size:12px;font-weight:800;cursor:pointer;">Done ✓</button>
                     </div>
                 </div>
 
                 <div id="selectedDates" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div>
-                <small style="font-size:11px;color:var(--muted)">Tap dates — select as many as you need</small>
+                <small style="font-size:11px;color:var(--muted)">Choose your event From date and To date</small>
 
                 <label>Venue</label>
                 <select id="venueSelect">
@@ -1513,9 +1525,9 @@ html { scroll-behavior:smooth; }
                 <div style="margin-top:14px;padding:14px;border-radius:16px;background:#FFF1F2;border:1px solid #FECDD3;text-align:center;">
                     <div style="font-size:12px;font-weight:800;color:#9F1239;margin-bottom:3px;">★ Your Public Crew Profile</div>
                     <p style="font-size:11px;color:#BE123C;margin:0 0 10px 0;line-height:1.4;">This is your public showcase. Crew members cannot hire themselves.</p>
-                    <a href="{{ route('professional.profile') }}" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:10px 16px;background:#0F172A;color:#FFFFFF;border-radius:12px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(15,23,42,0.25);">
+                    <a href="{{ route('professional.profile') }}" class="brand-gradient" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:10px 16px;background:#0F172A;color:#FFFFFF;border-radius:12px;font-size:12px;font-weight:800;text-decoration:none;box-shadow:0 4px 12px rgba(15,23,42,0.25);">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                        <span>Edit My Profile & Resume</span>
+                        <span>Edit MyProfile</span>
                     </a>
                 </div>
             @else
@@ -1531,7 +1543,7 @@ html { scroll-behavior:smooth; }
 
     <!-- FLOATING CONNECT BUBBLE (MOBILE) -->
     @if($isSelf)
-        <a href="{{ route('professional.profile') }}" class="connect-bubble" id="connectBubble" style="text-decoration:none;background:#0F172A;">Edit Profile</a>
+        <a href="{{ route('professional.profile') }}" class="connect-bubble brand-gradient" id="connectBubble" style="text-decoration:none;background:#0F172A;">Edit Profile</a>
     @else
         <button class="connect-bubble" id="connectBubble">Connect</button>
     @endif
@@ -1816,11 +1828,8 @@ function leadToast(action) {
 
     const eventName = document.getElementById('eventNameInput') ? document.getElementById('eventNameInput').value.trim() : '';
     const s = serviceSelect ? serviceSelect.value : '{{ $role }}';
-    const dFmt = (window.selectedDates && window.selectedDates.length ? window.selectedDates.map(x => {
-        const dt = new Date(x + 'T00:00:00');
-        return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-    }).join(', ') : 'date to confirm');
-    const dRaw = (window.selectedDates && window.selectedDates.length ? window.selectedDates.join(',') : '');
+    const dFmt = (window.selectedDates && window.selectedDates.length ? 'From ' + fmtDate(window.selectedDates[0]) + ' to ' + fmtDate(window.selectedDates[1] || window.selectedDates[0]) : 'date to confirm');
+    const dRaw = (window.selectedDates && window.selectedDates.length ? fmtDate(window.selectedDates[0]) + ' - ' + fmtDate(window.selectedDates[1] || window.selectedDates[0]) : '');
     const v = document.getElementById('venueSelect') ? document.getElementById('venueSelect').value : '';
     const t = document.getElementById('toast');
     if (t) {
@@ -1840,28 +1849,81 @@ if (addTeamBtn) addTeamBtn.onclick = () => leadToast('Add to Team');
 const floatConnect = document.getElementById('floatConnect');
 if (floatConnect) floatConnect.onclick = () => leadToast('Inquiry');
 
-// Multi-day Interactive Calendar Picker
+// Date range calendar picker (From Date & To Date)
 let selectedDates = [];
 window.selectedDates = selectedDates;
-let calYear = 2026, calMonth = 10;
+let activeCalTarget = 'from';
+const initialCalendarDate = new Date();
+let calYear = initialCalendarDate.getFullYear(), calMonth = initialCalendarDate.getMonth();
 
 function fmtDate(d) {
     const dt = new Date(d + 'T00:00:00');
-    return dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function minEventDateIso() {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() + 1);
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function countRangeDays(start, end) {
+    const from = new Date(start + 'T00:00:00');
+    const to = new Date(end + 'T00:00:00');
+    const fromUtc = Date.UTC(from.getFullYear(), from.getMonth(), from.getDate());
+    const toUtc = Date.UTC(to.getFullYear(), to.getMonth(), to.getDate());
+    return Math.max(1, Math.round((toUtc - fromUtc) / 86400000) + 1);
+}
+
+function syncTriggerHighlight() {
+    const fromBox = document.getElementById('fromDateTrigger');
+    const toBox = document.getElementById('toDateTrigger');
+    const miniCal = document.getElementById('miniCal');
+    const isOpen = miniCal && miniCal.style.display === 'block';
+    if (fromBox) {
+        fromBox.style.borderColor = (isOpen && activeCalTarget === 'from') ? '#FC0464' : '#E2E8F0';
+    }
+    if (toBox) {
+        toBox.style.borderColor = (isOpen && activeCalTarget === 'to') ? '#FC0464' : '#E2E8F0';
+    }
 }
 
 function renderDates() {
     const box = document.getElementById('selectedDates');
-    const trigger = document.getElementById('dateTriggerText');
-    if (!box || !trigger) return;
-    
-    if (!selectedDates.length) {
-        trigger.textContent = 'Select Event day/s';
+    const fromText = document.getElementById('fromDateText');
+    const toText = document.getElementById('toDateText');
+    const hint = document.getElementById('calHint');
+    if (!box || !fromText || !toText) return;
+
+    const from = selectedDates[0] || '';
+    const to = selectedDates[1] || '';
+
+    fromText.textContent = from ? fmtDate(from) : 'Select date';
+    fromText.style.color = from ? 'var(--ink)' : 'var(--muted)';
+    toText.textContent = to ? fmtDate(to) : 'Select date';
+    toText.style.color = to ? 'var(--ink)' : 'var(--muted)';
+
+    if (!from) {
         box.innerHTML = '';
+        if (hint) hint.textContent = activeCalTarget === 'from' ? 'Tap a date for From Date' : 'Select From Date first';
+        syncTriggerHighlight();
         return;
     }
-    trigger.textContent = selectedDates.map(fmtDate).join(', ');
-    box.innerHTML = selectedDates.map(d => '<span style="background:var(--soft);border:1px solid var(--line);padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;">' + fmtDate(d) + ' <b onclick="toggleDate(\'' + d + '\')" style="cursor:pointer;margin-left:4px">✕</b></span>').join('');
+
+    const daysBadge = to ? ('<span style="background:#FFF1F2;border:1px solid #FECDD3;color:#BE123C;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;">' + countRangeDays(from, to) + ' ' + (countRangeDays(from, to) === 1 ? 'Day' : 'Days') + '</span>') : '';
+    box.innerHTML = '<span style="background:var(--soft);border:1px solid var(--line);padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;">From: ' + fmtDate(from) + '</span>' +
+        '<span style="background:var(--soft);border:1px solid var(--line);padding:3px 8px;border-radius:99px;font-size:11px;font-weight:700;">To: ' + (to ? fmtDate(to) : 'Select date') + '</span>' +
+        daysBadge;
+
+    if (hint) {
+        if (to) {
+            hint.textContent = countRangeDays(from, to) + ' days selected, inclusive';
+        } else {
+            hint.textContent = activeCalTarget === 'to' ? 'Now tap a date for To Date' : 'Tap a date for From Date';
+        }
+    }
+    syncTriggerHighlight();
 }
 
 function renderCal() {
@@ -1874,6 +1936,7 @@ function renderCal() {
     
     const firstDay = new Date(calYear, calMonth, 1).getDay();
     const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const minDate = minEventDateIso();
     
     let h = '<div style="font-weight:700;color:var(--muted)">Su</div><div style="font-weight:700;color:var(--muted)">Mo</div><div style="font-weight:700;color:var(--muted)">Tu</div><div style="font-weight:700;color:var(--muted)">We</div><div style="font-weight:700;color:var(--muted)">Th</div><div style="font-weight:700;color:var(--muted)">Fr</div><div style="font-weight:700;color:var(--muted)">Sa</div>';
     
@@ -1883,8 +1946,14 @@ function renderCal() {
     
     for (let d = 1; d <= daysInMonth; d++) {
         const iso = calYear + '-' + String(calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        const sel = selectedDates.indexOf(iso) !== -1;
-        h += '<button type="button" data-d="' + iso + '" aria-pressed="' + (sel ? 'true' : 'false') + '" style="padding:6px 0;border-radius:99px;border:0;cursor:pointer;touch-action:manipulation;background:' + (sel ? 'linear-gradient(90deg,#FD8804,#FC0464)' : 'var(--soft)') + ';color:' + (sel ? '#fff' : 'var(--ink)') + ';font-weight:600">' + d + '</button>';
+        const disabled = iso < minDate;
+        const from = selectedDates[0] || '';
+        const to = selectedDates[1] || from;
+        const inRange = !!from && iso >= from && iso <= to;
+        const isEndpoint = iso === from || (selectedDates[1] && iso === selectedDates[1]);
+        const background = isEndpoint ? 'linear-gradient(90deg,#FD8804,#FC0464)' : (inRange ? 'rgba(253,136,4,0.18)' : 'var(--soft)');
+        const color = isEndpoint ? '#fff' : 'var(--ink)';
+        h += '<button type="button" data-d="' + iso + '" aria-label="' + iso + '" aria-pressed="' + (inRange ? 'true' : 'false') + '"' + (disabled ? ' disabled' : '') + ' style="padding:6px 0;border-radius:99px;border:0;cursor:' + (disabled ? 'not-allowed' : 'pointer') + ';touch-action:manipulation;background:' + background + ';color:' + color + ';font-weight:600;opacity:' + (disabled ? '0.4' : '1') + '">' + d + '</button>';
     }
     grid.innerHTML = h;
     
@@ -1897,23 +1966,70 @@ function renderCal() {
 }
 
 function toggleDate(iso) {
-    const idx = selectedDates.indexOf(iso);
-    if (idx !== -1) selectedDates.splice(idx, 1);
-    else selectedDates.push(iso);
-    selectedDates.sort();
+    if (iso < minEventDateIso()) return;
+
+    const currentFrom = selectedDates[0] || '';
+    const currentTo = selectedDates[1] || '';
+
+    if (activeCalTarget === 'from') {
+        if (currentTo && iso <= currentTo) {
+            selectedDates = [iso, currentTo];
+        } else {
+            selectedDates = [iso];
+        }
+        activeCalTarget = 'to';
+    } else {
+        if (!currentFrom) {
+            selectedDates = [iso];
+            activeCalTarget = 'to';
+        } else if (iso < currentFrom) {
+            selectedDates = [iso, currentFrom];
+        } else {
+            selectedDates = [currentFrom, iso];
+        }
+    }
+
     window.selectedDates = selectedDates;
     renderDates();
     renderCal();
 }
 
-const dateTriggerEl = document.getElementById('dateTrigger');
+const fromDateTriggerEl = document.getElementById('fromDateTrigger');
+const toDateTriggerEl = document.getElementById('toDateTrigger');
 const miniCalEl = document.getElementById('miniCal');
-if (dateTriggerEl && miniCalEl) {
-    dateTriggerEl.onclick = (ev) => {
+
+function openCalFor(target) {
+    if (!miniCalEl) return;
+    const isHidden = miniCalEl.style.display === 'none' || miniCalEl.style.display === '';
+    if (!isHidden && activeCalTarget === target) {
+        miniCalEl.style.display = 'none';
+        syncTriggerHighlight();
+        return;
+    }
+    activeCalTarget = target;
+    const refIso = target === 'to' ? (selectedDates[1] || selectedDates[0]) : selectedDates[0];
+    if (refIso) {
+        const refDt = new Date(refIso + 'T00:00:00');
+        if (!isNaN(refDt.getTime())) {
+            calYear = refDt.getFullYear();
+            calMonth = refDt.getMonth();
+        }
+    }
+    miniCalEl.style.display = 'block';
+    renderDates();
+    renderCal();
+}
+
+if (fromDateTriggerEl) {
+    fromDateTriggerEl.onclick = (ev) => {
         ev.stopPropagation();
-        const isHidden = miniCalEl.style.display === 'none' || miniCalEl.style.display === '';
-        miniCalEl.style.display = isHidden ? 'block' : 'none';
-        if (isHidden) renderCal();
+        openCalFor('from');
+    };
+}
+if (toDateTriggerEl) {
+    toDateTriggerEl.onclick = (ev) => {
+        ev.stopPropagation();
+        openCalFor('to');
     };
 }
 
@@ -1938,6 +2054,7 @@ if (calDoneEl && miniCalEl) {
     calDoneEl.onclick = (ev) => {
         ev.stopPropagation();
         miniCalEl.style.display = 'none';
+        syncTriggerHighlight();
     };
 }
 renderDates();

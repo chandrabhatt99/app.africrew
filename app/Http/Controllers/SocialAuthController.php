@@ -37,7 +37,7 @@ class SocialAuthController extends Controller
      */
     public function redirect(string $provider, Request $request): RedirectResponse
     {
-        if (!in_array($provider, ['google', 'linkedin', 'facebook'])) {
+        if (!in_array($provider, ['google', 'linkedin'])) {
             return redirect()->route('home')->with('error', 'Unsupported authentication provider.');
         }
 
@@ -47,6 +47,15 @@ class SocialAuthController extends Controller
         }
 
         session(['social_auth_type' => $type]);
+        session()->forget('social_auth_category');
+        $category = $request->query('category');
+        if ($type === 'staff' && $category !== null) {
+            if (!is_string($category) || !\App\Models\Category::where('name', $category)->where('is_active', true)->exists()) {
+                return back()->with('error', 'Please select a valid crew category before continuing.');
+            }
+
+            session(['social_auth_category' => $category]);
+        }
 
         // Check if OAuth client ID is configured for this provider in config/services.php
         $clientId = config("services.{$provider}.client_id");
@@ -76,13 +85,6 @@ class SocialAuthController extends Controller
                     ->redirect();
             }
 
-            if ($provider === 'facebook') {
-                return Socialite::driver('facebook')
-                    ->redirectUrl($callbackUrl)
-                    ->scopes(['email', 'public_profile'])
-                    ->redirect();
-            }
-
             return Socialite::driver($provider)->redirectUrl($callbackUrl)->redirect();
         } catch (\Throwable $e) {
             Log::error("Unable to start {$provider} social sign-in.", [
@@ -100,7 +102,7 @@ class SocialAuthController extends Controller
      */
     public function callback(string $provider, Request $request): RedirectResponse
     {
-        if (!in_array($provider, ['google', 'linkedin', 'facebook'])) {
+        if (!in_array($provider, ['google', 'linkedin'])) {
             return redirect()->route('home')->with('error', 'Unsupported authentication provider.');
         }
 
@@ -141,12 +143,7 @@ class SocialAuthController extends Controller
         $callbackUrl = $this->getCallbackUrl($provider, $request);
 
         try {
-            if ($provider === 'facebook') {
-                $socialUser = Socialite::driver('facebook')
-                    ->redirectUrl($callbackUrl)
-                    ->fields(['name', 'first_name', 'last_name', 'email', 'picture.width(400)'])
-                    ->user();
-            } elseif ($provider === 'linkedin') {
+            if ($provider === 'linkedin') {
                 $socialUser = Socialite::driver('linkedin-openid')
                     ->redirectUrl($callbackUrl)
                     ->user();
@@ -179,7 +176,7 @@ class SocialAuthController extends Controller
             $socialName = ucfirst($provider) . ' User';
         }
 
-        // If email was not returned (e.g. phone-only Facebook accounts), attempt lookup or assign fallback
+        // If email was not returned, attempt lookup or assign a fallback
         $idColumn = $provider . '_id';
         if ($socialEmail === '' || !filter_var($socialEmail, FILTER_VALIDATE_EMAIL)) {
             $existing = ($type === 'staff')
@@ -218,9 +215,7 @@ class SocialAuthController extends Controller
         // Ensure avatar string does not exceed database VARCHAR(255) limits
         $avatar = $socialUser->getAvatar();
         if ($avatar && strlen($avatar) > 255) {
-            $avatar = ($provider === 'facebook')
-                ? "https://graph.facebook.com/{$socialId}/picture?type=large"
-                : substr($avatar, 0, 255);
+            $avatar = substr($avatar, 0, 255);
         }
 
         if ($type === 'staff') {
@@ -228,6 +223,7 @@ class SocialAuthController extends Controller
             $professional = Professional::where($idColumn, $socialId)
                 ->orWhere('email', $email)
                 ->first();
+            $selectedCategory = session()->pull('social_auth_category');
 
             if ($professional && in_array($professional->status, ['rejected', 'suspended', 'deactivated'], true)) {
                 return redirect()->route('staff.login')
@@ -248,7 +244,8 @@ class SocialAuthController extends Controller
                     'email' => $email,
                     'phone' => null,
                     'password' => Hash::make(Str::random(24)),
-                    'category' => 'Event Ushers',
+                    'category' => $selectedCategory,
+                    'country' => null,
                     $idColumn => $socialId,
                     'auth_provider' => $provider,
                     'profile_photo' => $avatar,
@@ -259,6 +256,7 @@ class SocialAuthController extends Controller
             } else {
                 $professional->update([
                     'full_name' => $name,
+                    'category' => $selectedCategory ?? $professional->category,
                     $idColumn => $socialId,
                     'auth_provider' => $provider,
                     'profile_photo' => $avatar ?? $professional->profile_photo,

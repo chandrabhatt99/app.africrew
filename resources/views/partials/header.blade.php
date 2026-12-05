@@ -33,7 +33,7 @@
     } elseif (request()->routeIs('professional.wallet')) {
         $pageTitle = 'MyWallet';
     } elseif (request()->routeIs('professional.profile')) {
-        $pageTitle = 'Profile & Resume Builder';
+        $pageTitle = 'MyProfile';
     } elseif (request()->routeIs('professional.notifications')) {
         $pageTitle = 'System Notifications';
     } elseif (request()->routeIs('professional.support') || request()->routeIs('support')) {
@@ -52,7 +52,7 @@
     <!-- ========================================== -->
     <!-- 1. CRM WORKSPACE PANEL HEADER (IN-APP PORTAL) -->
     <!-- ========================================== -->
-    <header id="crm-header" class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-20 shadow-2xs transition-colors duration-200">
+    <header id="crm-header" class="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-40 shadow-2xs transition-colors duration-200">
         <div class="w-full px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
             
             <!-- Left: SideNav Toggle & Dynamic Page Title Breadcrumb -->
@@ -143,7 +143,7 @@
                             </div>
                             <div class="py-1">
                                 <a href="{{ route('professional.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
-                                    <span>👤</span> <span>My Profile & Resume</span>
+                                    <span>👤</span> <span>MyProfile</span>
                                 </a>
                                 <a href="{{ route('professional.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
                                     <span>📊</span> <span>Operations Dashboard</span>
@@ -192,6 +192,9 @@
                                 <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5">Client Account</span>
                             </div>
                             <div class="py-1">
+                                <a href="{{ route('client.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👤</span> <span>Profile Settings</span>
+                                </a>
                                 <a href="{{ route('client.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
                                     <span>📊</span> <span>Client Portal</span>
                                 </a>
@@ -336,7 +339,7 @@
                             </div>
                             <div class="py-1">
                                 <a href="{{ route('professional.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
-                                    <span>👤</span> <span>My Profile & Resume</span>
+                                    <span>👤</span> <span>MyProfile</span>
                                 </a>
                                 <a href="{{ route('professional.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
                                     <span>📊</span> <span>Operations Dashboard</span>
@@ -385,6 +388,9 @@
                                 <span class="inline-block text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 mt-0.5">Client Account</span>
                             </div>
                             <div class="py-1">
+                                <a href="{{ route('client.profile') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
+                                    <span>👤</span> <span>Profile Settings</span>
+                                </a>
                                 <a href="{{ route('client.dashboard') }}" class="flex items-center gap-2.5 px-4 py-2 text-xs font-bold text-slate-700 hover:text-slate-950 hover:bg-slate-50 transition-colors text-decoration-none">
                                     <span>📊</span> <span>Client Portal</span>
                                 </a>
@@ -449,7 +455,7 @@
                         <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>
                     </form>
                 @elseif($isCrew)
-                    <a href="{{ route('professional.profile') }}" class="w-full text-center py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs text-decoration-none">My Profile & Resume</a>
+                    <a href="{{ route('professional.profile') }}" class="w-full text-center py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black text-xs text-decoration-none">MyProfile</a>
                     <form method="POST" action="{{ route('staff.logout') }}" class="m-0">
                         @csrf
                         <button type="submit" class="w-full text-center py-2 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs border border-rose-200">Sign Out</button>

@@ -58,6 +58,9 @@ class GoogleMobileAuthTest extends TestCase
         $crew = Professional::where('email', 'google.user@example.test')->firstOrFail();
         $this->assertSame('google-sub-123', $crew->google_id);
         $this->assertSame('google', $crew->auth_provider);
+        $this->assertNull($crew->category);
+        $this->assertNull($crew->country);
+        $this->assertSame(14, $response->json('crew.completion_percentage'));
         $this->assertSame(hash('sha256', $response->json('token')), $crew->api_token);
     }
 

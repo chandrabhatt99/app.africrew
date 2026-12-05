@@ -90,61 +90,282 @@ class Professional extends Model
         return 'Profile in Progress';
     }
 
+    public static function socialPlatforms(): array
+    {
+        return [
+            'instagram' => [
+                'label' => 'Instagram Handle / URL',
+                'display_prefix' => 'instagram.com/',
+                'save_prefix' => 'https://www.instagram.com/',
+                'placeholder' => 'janedoe',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://(www\.)?instagram\.com/#i',
+                    '#^(www\.)?instagram\.com/#i',
+                ],
+                'trim_at' => true,
+            ],
+            'linkedin' => [
+                'label' => 'LinkedIn Profile URL',
+                'display_prefix' => 'linkedin.com/in/',
+                'save_prefix' => 'https://www.linkedin.com/in/',
+                'placeholder' => 'janedoe',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://([a-z]{2,3}\.)?(www\.)?linkedin\.com/in/#i',
+                    '#^(www\.)?linkedin\.com/in/#i',
+                    '#^https?://([a-z]{2,3}\.)?(www\.)?linkedin\.com/#i',
+                ],
+                'trim_at' => false,
+            ],
+            'facebook' => [
+                'label' => 'Facebook Profile URL',
+                'display_prefix' => 'facebook.com/',
+                'save_prefix' => 'https://www.facebook.com/',
+                'placeholder' => 'janedoe',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://(www\.|m\.)?facebook\.com/#i',
+                    '#^(www\.|m\.)?facebook\.com/#i',
+                    '#^https?://(www\.)?fb\.com/#i',
+                ],
+                'trim_at' => false,
+            ],
+            'tiktok' => [
+                'label' => 'TikTok Handle',
+                'display_prefix' => 'tiktok.com/@',
+                'save_prefix' => 'https://www.tiktok.com/@',
+                'placeholder' => 'janedoe_events',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://(www\.)?tiktok\.com/@?#i',
+                    '#^(www\.)?tiktok\.com/@?#i',
+                ],
+                'trim_at' => true,
+            ],
+            'x' => [
+                'label' => 'X (Twitter) Handle',
+                'display_prefix' => 'x.com/',
+                'save_prefix' => 'https://x.com/',
+                'placeholder' => 'janedoe_x',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://(www\.)?(x|twitter)\.com/#i',
+                    '#^(www\.)?(x|twitter)\.com/#i',
+                ],
+                'trim_at' => true,
+            ],
+            'website' => [
+                'label' => 'Portfolio / Online Resume URL',
+                'display_prefix' => 'https://',
+                'save_prefix' => 'https://',
+                'placeholder' => 'janedoe.com',
+                'weight' => 2,
+                'strip_patterns' => [
+                    '#^https?://#i',
+                ],
+                'trim_at' => false,
+            ],
+        ];
+    }
+
+    public static function extractSocialHandle(string $platform, ?string $rawValue): string
+    {
+        $value = trim((string) $rawValue);
+        if ($value === '') {
+            return '';
+        }
+
+        $platforms = self::socialPlatforms();
+        $config = $platforms[$platform] ?? null;
+        if ($config) {
+            foreach ($config['strip_patterns'] as $pattern) {
+                $value = preg_replace($pattern, '', $value);
+            }
+            if (!empty($config['trim_at'])) {
+                $value = ltrim($value, '@');
+            }
+        }
+
+        $value = trim($value, " \t\n\r\0\x0B/");
+
+        return $value;
+    }
+
+    public static function formatSocialUrl(string $platform, ?string $rawValue): ?string
+    {
+        $handle = self::extractSocialHandle($platform, $rawValue);
+        if ($handle === '') {
+            return null;
+        }
+
+        $platforms = self::socialPlatforms();
+        $prefix = $platforms[$platform]['save_prefix'] ?? '';
+
+        return $prefix . $handle;
+    }
+
+    private function hasNonEmptyRecords($value): bool
+    {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            $value = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($value) || empty($value)) {
+            return false;
+        }
+        foreach ($value as $item) {
+            if (is_array($item)) {
+                $nonEmpty = array_filter($item, fn($v) => !is_null($v) && trim((string) (is_array($v) ? implode('', $v) : $v)) !== '');
+                if (!empty($nonEmpty)) {
+                    return true;
+                }
+            } elseif (trim((string) $item) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function getCompletionBreakdownAttribute(): array
+    {
+        $socials = is_array($this->social_links)
+            ? $this->social_links
+            : (json_decode($this->social_links ?? '[]', true) ?: []);
+
+        $skillsList = is_array($this->featured_skills) ? array_filter($this->featured_skills) : [];
+        $expertisesList = $this->hasNonEmptyRecords($this->expertises);
+        $hasSkills = !empty(trim((string) $this->skills)) || !empty($skillsList) || $expertisesList;
+
+        $hasExperience = $this->hasNonEmptyRecords($this->experience_records);
+        $hasEducation = $this->hasNonEmptyRecords($this->education);
+        $hasReferees = $this->hasNonEmptyRecords($this->referees);
+
+        $langs = is_array($this->languages) ? array_filter($this->languages) : [];
+        $hasAvailabilityDetails = $this->hasNonEmptyRecords($this->availability_dates)
+            || $this->hasNonEmptyRecords($this->other_cities)
+            || $this->hasNonEmptyRecords($this->preferred_locations)
+            || $this->hasNonEmptyRecords($this->assignment_types);
+
+        $hasBaseRate = ((float) $this->full_day_rate > 0)
+            || ((float) $this->one_day_rate > 0)
+            || ((float) $this->hourly_rate > 0)
+            || ((float) $this->half_day_rate > 0);
+        $hasRateExtras = $hasBaseRate && (
+            ((float) $this->two_day_rate > 0)
+            || ((float) $this->rehearsal_rate > 0)
+            || !empty(trim((string) $this->rehearsal_option))
+            || (bool) $this->has_multi_day_discount
+        );
+
+        $uniformData = is_array($this->uniform) ? $this->uniform : (json_decode($this->uniform ?? '[]', true) ?: []);
+        $hasUniform = $this->hasNonEmptyRecords($uniformData);
+        $hasBlogs = $this->hasNonEmptyRecords($this->journey_blogs);
+
+        $weights = [
+            // Personal Information (15%)
+            'full_name' => [!empty(trim((string) $this->full_name)), 3],
+            'email' => [!empty(trim((string) $this->email)), 3],
+            'phone' => [!empty(trim((string) $this->phone)), 3],
+            'category' => [!empty(trim((string) $this->category)), 2],
+            'gender' => [!empty(trim((string) $this->gender)), 2],
+            'date_of_birth' => [!empty($this->date_of_birth), 2],
+
+            // Profile Media (15%)
+            'profile_photo' => [!empty(trim((string) $this->profile_photo)), 8],
+            'gallery_photos' => [$this->hasNonEmptyRecords($this->gallery_photos), 5],
+            'cover_photo' => [!empty(trim((string) $this->cover_photo)), 2],
+
+            // About You (12%)
+            'about' => [strlen(trim((string) $this->about)) >= 15, 8],
+            'my_update' => [!empty(trim((string) $this->my_update)), 2],
+            'lets_connect' => [!empty(trim((string) $this->lets_connect)), 2],
+
+            // Social Media & Portfolio Links (12%)
+            'social_instagram' => [self::extractSocialHandle('instagram', $socials['instagram'] ?? '') !== '', 2],
+            'social_linkedin' => [self::extractSocialHandle('linkedin', $socials['linkedin'] ?? '') !== '', 2],
+            'social_facebook' => [self::extractSocialHandle('facebook', $socials['facebook'] ?? '') !== '', 2],
+            'social_tiktok' => [self::extractSocialHandle('tiktok', $socials['tiktok'] ?? '') !== '', 2],
+            'social_x' => [self::extractSocialHandle('x', $socials['x'] ?? ($socials['twitter'] ?? '')) !== '', 2],
+            'social_website' => [self::extractSocialHandle('website', $socials['website'] ?? '') !== '', 2],
+
+            // Qualifications & Experience (22%)
+            'skills' => [$hasSkills, 6],
+            'experience_records' => [$hasExperience, 6],
+            'education' => [$hasEducation, 5],
+            'referees' => [$hasReferees, 5],
+
+            // Locations & Availability (10%)
+            'country' => [!empty(trim((string) $this->country)), 3],
+            'city' => [!empty(trim((string) $this->city)), 3],
+            'languages' => [!empty($langs), 2],
+            'availability_details' => [$hasAvailabilityDetails, 2],
+
+            // Service Rates (10%)
+            'base_rate' => [$hasBaseRate, 6],
+            'working_hours' => [$hasBaseRate && (int) $this->working_hours > 0, 2],
+            'rate_extras' => [$hasRateExtras, 2],
+
+            // Attire & Career Journey (4%)
+            'uniform' => [$hasUniform, 2],
+            'journey_blogs' => [$hasBlogs, 2],
+        ];
+
+        $earned = 0;
+        $total = 0;
+        foreach ($weights as [$completed, $weight]) {
+            $total += $weight;
+            if ($completed) {
+                $earned += $weight;
+            }
+        }
+
+        $percentage = $total > 0 ? (int) round(($earned / $total) * 100) : 0;
+
+        return [
+            'earned' => $earned,
+            'total' => $total,
+            'percentage' => min(100, max(0, $percentage)),
+            'weights' => $weights,
+        ];
+    }
+
     public function getCompletionPercentageAttribute(): int
     {
-        $points = 0;
-        $total = 6;
-
-        // 1. Personal Information
-        if (!empty($this->full_name) && (!empty($this->phone) || !empty($this->email))) {
-            $points++;
-        }
-        // 2. About You (Work Bio)
-        if (!empty($this->about) && strlen(trim($this->about)) >= 15) {
-            $points++;
-        }
-        // 3. Experience & Qualifications
-        if (!empty($this->experience_records) || !empty($this->education) || !empty($this->skills)) {
-            $points++;
-        }
-        // 4. Portfolio
-        if (!empty($this->profile_photo) || (!empty($this->gallery_photos) && count($this->gallery_photos) > 0)) {
-            $points++;
-        }
-        // 5. Locations & Availability
-        if (!empty($this->country) || !empty($this->city)) {
-            $points++;
-        }
-        // 6. Service Rates
-        if (!empty($this->full_day_rate) || !empty($this->hourly_rate) || !empty($this->one_day_rate) || !empty($this->half_day_rate)) {
-            $points++;
-        }
-
-        return intval(($points / $total) * 100);
+        return $this->completion_breakdown['percentage'];
     }
 
     public function getNextIncompleteRequirementAttribute(): string
     {
-        if (empty($this->full_name) || (empty($this->phone) && empty($this->email))) {
-            return 'Personal Information (Name, Phone)';
+        $w = $this->completion_breakdown['weights'];
+
+        if (!$w['full_name'][0] || !$w['email'][0] || !$w['phone'][0]) {
+            return 'Personal Information (Name, Email, Phone)';
         }
-        if (empty($this->about) || strlen(trim($this->about)) < 15) {
+        if (!$w['profile_photo'][0]) {
+            return 'Profile Photo';
+        }
+        if (!$w['about'][0]) {
             return 'About You (Work Bio & Description)';
         }
-        if (empty($this->experience_records) && empty($this->education) && empty($this->skills)) {
+        if (!$w['skills'][0] || !$w['experience_records'][0]) {
             return 'Experience & Qualifications (Skills or Work History)';
         }
-        if (empty($this->profile_photo) && (empty($this->gallery_photos) || count($this->gallery_photos) === 0)) {
-            return 'Portfolio (Profile Photo or Portfolio Photos)';
-        }
-        if (empty($this->country) && empty($this->city)) {
+        if (!$w['country'][0] || !$w['city'][0]) {
             return 'Working Locations & Cities';
         }
-        if (empty($this->full_day_rate) && empty($this->hourly_rate) && empty($this->one_day_rate) && empty($this->half_day_rate)) {
+        if (!$w['base_rate'][0]) {
             return 'Service Rates & Daily Fee';
         }
+        if (!$w['gallery_photos'][0]) {
+            return 'Portfolio Photos';
+        }
+        if (!$w['social_instagram'][0] && !$w['social_linkedin'][0] && !$w['social_facebook'][0] && !$w['social_tiktok'][0] && !$w['social_x'][0] && !$w['social_website'][0]) {
+            return 'Social Media & Portfolio Links';
+        }
 
-        return 'Ready for Review!';
+        return $this->completion_percentage >= 100 ? 'Profile 100% Complete!' : 'Complete Remaining Profile Details';
     }
 
     public function getRouteKeyName()

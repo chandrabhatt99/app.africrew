@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Professional;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,8 +29,6 @@ class SocialAuthProfileTest extends TestCase
             'services.linkedin.client_secret' => 'linkedin-test-client-secret',
             'services.linkedin-openid.client_id' => 'linkedin-test-client-id',
             'services.linkedin-openid.client_secret' => 'linkedin-test-client-secret',
-            'services.facebook.client_id' => 'facebook-test-client-id',
-            'services.facebook.client_secret' => 'facebook-test-client-secret',
         ]);
     }
 
@@ -92,13 +91,58 @@ class SocialAuthProfileTest extends TestCase
         $this->assertSame('Google Crew', $professional->full_name);
         $this->assertSame('google-crew-123', $professional->google_id);
         $this->assertSame('https://google.test/crew.jpg', $professional->profile_photo);
+        $this->assertNull($professional->category);
+        $this->assertNull($professional->country);
+        $this->assertSame(14, $professional->completion_percentage);
         $this->assertNull($professional->phone);
 
         $this->get(route('professional.profile'))
             ->assertOk()
+            ->assertSee('MyProfile')
             ->assertSee('Google Crew')
             ->assertSee('google.crew@example.test')
-            ->assertSee('https://google.test/crew.jpg');
+            ->assertSee('https://google.test/crew.jpg')
+            ->assertSee('14%')
+            ->assertDontSee('Next step:')
+            ->assertSee('--africrew-brand-gradient');
+    }
+
+    public function test_google_signup_keeps_the_crew_category_selected_before_social_auth(): void
+    {
+        Mail::fake();
+        $this->mockSocialUser('google', 'google-crew-456', 'google.crew.selected@example.test', 'Google Crew', 'https://google.test/crew.jpg');
+
+        $this->withSession([
+            'social_auth_type' => 'staff',
+            'social_auth_category' => 'VIP Hostesses',
+        ])->get(route('social.callback', ['provider' => 'google']))
+            ->assertRedirect(route('professional.profile'));
+
+        $this->assertDatabaseHas('professionals', [
+            'email' => 'google.crew.selected@example.test',
+            'category' => 'VIP Hostesses',
+        ]);
+    }
+
+    public function test_social_redirect_remembers_a_valid_selected_crew_category(): void
+    {
+        $category = Category::create([
+            'name' => 'VIP Hostesses',
+            'is_active' => true,
+        ]);
+        $provider = Mockery::mock(Provider::class);
+        $provider->shouldReceive('redirectUrl')->andReturnSelf();
+        $provider->shouldReceive('with')->andReturnSelf();
+        $provider->shouldReceive('redirect')->once()->andReturn(redirect('https://google.test/oauth'));
+        Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+        $this->get(route('social.redirect', [
+            'provider' => 'google',
+            'type' => 'staff',
+            'category' => $category->name,
+        ]))
+            ->assertRedirect('https://google.test/oauth')
+            ->assertSessionHas('social_auth_category', $category->name);
     }
 
     public function test_google_crew_sign_in_does_not_open_the_client_portal_for_a_shared_email(): void
@@ -138,32 +182,11 @@ class SocialAuthProfileTest extends TestCase
         $this->assertSame(0, Professional::count());
     }
 
-    public function test_facebook_signup_saves_client_identity_and_logs_in(): void
+    public function test_facebook_sign_in_is_no_longer_supported(): void
     {
-        Mail::fake();
-        $this->mockSocialUser('facebook', 'facebook-client-123', 'facebook.client@example.test', 'Facebook Client', 'https://facebook.test/client.jpg');
-
-        $this->withSession(['social_auth_type' => 'client'])
-            ->get(route('social.callback', ['provider' => 'facebook']))
-            ->assertRedirect(route('client.dashboard'));
-
-        $this->assertDatabaseHas('users', [
-            'email' => 'facebook.client@example.test',
-            'name' => 'Facebook Client',
-            'facebook_id' => 'facebook-client-123',
-            'avatar' => 'https://facebook.test/client.jpg',
-            'auth_provider' => 'facebook',
-        ]);
-        $this->assertAuthenticated();
-    }
-
-    public function test_facebook_signin_with_missing_credentials_does_not_create_a_demo_account(): void
-    {
-        config(['services.facebook.client_id' => null, 'services.facebook.client_secret' => null]);
-
         $this->from(route('client.register'))
             ->get(route('social.redirect', ['provider' => 'facebook', 'type' => 'client']))
-            ->assertRedirect(route('client.register'))
+            ->assertRedirect(route('home'))
             ->assertSessionHas('error');
 
         $this->assertSame(0, User::count());

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Professional;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
@@ -17,6 +18,15 @@ class StaffAuthController extends Controller
     {
         if ($request->session()->has('professional_id')) {
             return redirect()->route('professional.dashboard');
+        }
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user->is_admin) {
+                return redirect()->route('admin.dashboard');
+            }
+            if ($user->role === 'client') {
+                return redirect()->route('client.dashboard');
+            }
         }
 
         return view('staff.login');
@@ -248,7 +258,7 @@ class StaffAuthController extends Controller
         session()->regenerate();
         session()->put('professional_id', $professional->id);
 
-        return redirect()->route('professional.profile')->with('success', 'Email verified successfully! Please complete your Profile & Resume Builder to request account review.');
+        return redirect()->route('professional.profile')->with('success', 'Email verified successfully! Please complete your MyProfile to request account review.');
     }
 
     /**

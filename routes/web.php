@@ -12,7 +12,7 @@ use App\Http\Controllers\Admin\ProfessionalAdminController;
 use App\Http\Controllers\ProfessionalDashboardController;
 use App\Http\Controllers\SocialAuthController;
 
-// Social Authentication Routes (Google & Facebook)
+// Social Authentication Routes (Google & LinkedIn)
 Route::get('/auth/{provider}', [SocialAuthController::class, 'redirect'])->name('social.redirect');
 Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])->name('social.callback');
 
@@ -81,8 +81,10 @@ Route::get('/client/register', [ClientPortalController::class, 'showRegister'])-
 Route::post('/client/register', [ClientPortalController::class, 'register'])->name('client.register.submit');
 Route::post('/client/logout', [ClientPortalController::class, 'logout'])->name('client.logout');
 Route::get('/client/dashboard', [ClientPortalController::class, 'dashboard'])->name('client.dashboard');
+Route::get('/client/section/{section}', [ClientPortalController::class, 'showSection'])->name('client.section');
 Route::post('/client/bookings/{staffingRequest}/cancel', [ClientPortalController::class, 'cancelBooking'])->name('client.bookings.cancel');
 Route::post('/client/bookings/{staffingRequest}/reschedule', [ClientPortalController::class, 'rescheduleBooking'])->name('client.bookings.reschedule');
+Route::get('/client/profile', [ClientPortalController::class, 'showProfile'])->name('client.profile');
 Route::post('/client/profile', [ClientPortalController::class, 'updateProfile'])->name('client.profile.update');
 Route::post('/client/favorites/{professional}', [ClientPortalController::class, 'toggleFavorite'])->name('client.favorites.toggle');
 Route::get('/users/message', [\App\Http\Controllers\MessageController::class, 'index'])->name('client.messages');
@@ -111,7 +113,19 @@ Route::post('/staff/update-email', [StaffAuthController::class, 'updateEmail'])-
 Route::get('/staff/verify-email/{token}', [StaffAuthController::class, 'verifyEmail'])->name('staff.verify.email');
 
 // General Login Redirect
-Route::get('/login', function () {
+Route::get('/login', function (\Illuminate\Http\Request $request) {
+    if ($request->session()->has('professional_id')) {
+        return redirect()->route('professional.dashboard');
+    }
+    if (\Illuminate\Support\Facades\Auth::check()) {
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if ($user->is_admin) {
+            return redirect()->route('admin.dashboard');
+        }
+        if ($user->role === 'client') {
+            return redirect()->route('client.dashboard');
+        }
+    }
     return redirect()->route('staff.login');
 })->name('login');
 

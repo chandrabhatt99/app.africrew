@@ -80,6 +80,13 @@ class CrewMobileResumeValidationTest extends TestCase
         Storage::disk('public')->put('professionals/resumes/resume.pdf', '%PDF-1.4 test resume');
         $crew = $this->createCrew([
             'resume' => 'professionals/resumes/resume.pdf',
+            'gender' => 'Female',
+            'date_of_birth' => '1996-05-10',
+            'gallery_photos' => ['professionals/gallery/photo1.jpg'],
+            'experience_records' => [['employer' => 'Events Ltd', 'role' => 'Lead Usher']],
+            'education' => [['institution' => 'Nairobi College', 'degree' => 'Hospitality']],
+            'full_day_rate' => 4500,
+            'working_hours' => 8,
         ]);
 
         $this->withToken('crew-test-token')

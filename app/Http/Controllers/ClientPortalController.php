@@ -41,6 +41,33 @@ class ClientPortalController extends Controller
         return view('client.dashboard', compact('user', 'requests', 'favorites'));
     }
 
+    public function showSection(string $section = 'all-bookings'): View|RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('client.login');
+        }
+
+        if ($user->role === 'professional' && !$user->isAdmin()) {
+            return redirect()->route('professional.dashboard')->with('info', 'You are logged in as a Crew Member.');
+        }
+
+        $allowed = ['all-bookings', 'new-bookings', 'old-bookings', 'payments', 'reports', 'favorites'];
+        if (!in_array($section, $allowed, true)) {
+            $section = 'all-bookings';
+        }
+
+        $requests = StaffingRequest::where('user_id', $user->id)
+            ->orWhere('email', $user->email)
+            ->with(['assignments.professional'])
+            ->latest()
+            ->get();
+
+        $favorites = $user->favorites()->with('reviews')->get();
+
+        return view('client.section', compact('user', 'requests', 'favorites', 'section'));
+    }
+
     public function toggleFavorite(\App\Models\Professional $professional): RedirectResponse
     {
         $user = Auth::user();
@@ -59,13 +86,19 @@ class ClientPortalController extends Controller
         return back()->with('success', $message);
     }
 
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
             $user = Auth::user();
             if ($user->role === 'client') {
                 return redirect()->route('client.dashboard');
             }
+            if ($user->is_admin) {
+                return redirect()->route('admin.dashboard');
+            }
+        }
+        if ($request->session()->has('professional_id')) {
+            return redirect()->route('professional.dashboard');
         }
         return view('client.login');
     }
@@ -254,6 +287,15 @@ class ClientPortalController extends Controller
         return back()->with('success', "Booking rescheduled from {$oldDate} to {$newDate}. Confirmation emails have been sent to you and your assigned crew.");
     }
 
+    public function showProfile(): View|RedirectResponse
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return redirect()->route('client.login');
+        }
+        return view('client.profile', compact('user'));
+    }
+
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = Auth::user();
@@ -265,6 +307,8 @@ class ClientPortalController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:50'],
             'company_name' => ['nullable', 'string', 'max:255'],
+            'industry' => ['nullable', 'string', 'max:255'],
+            'location' => ['nullable', 'string', 'max:255'],
         ]);
 
         $user->update($data);

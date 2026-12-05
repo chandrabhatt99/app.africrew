@@ -77,41 +77,37 @@
                     Client Navigation
                 </span>
 
-                <div class="space-y-1">
+                <div class="space-y-2">
                     <!-- Dashboard -->
                     <a href="{{ route('client.dashboard') }}"
-                        class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-decoration-none transition-all {{ request()->routeIs('client.dashboard') ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black shadow-md shadow-amber-500/25' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' }}">
+                        class="flex items-center justify-between px-3.5 py-3 rounded-xl text-decoration-none transition-all {{ request()->routeIs('client.dashboard') ? 'bg-slate-900 text-white font-black shadow-sm' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' }}">
                         <div class="flex items-center gap-3">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6">
                                 </path>
                             </svg>
-                            <span>Client Dashboard</span>
+                            <span>Dashboard</span>
                         </div>
                     </a>
 
                     <!-- Subtabs under Client Dashboard -->
-                    <div class="ml-4 pl-3 border-l border-slate-200 space-y-1 my-1.5">
-                        <a href="{{ route('client.dashboard') }}?tab=all-bookings" id="sidebar-subtab-all-bookings"
-                            onclick="if(window.location.pathname.includes('/client/dashboard')){ event.preventDefault(); switchClientTab('all-bookings'); }"
-                            class="client-sidebar-subtab flex items-center justify-between px-2.5 py-1.5 rounded-lg text-decoration-none text-[11px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-900 transition-all">
-                            <span>📋 All Bookings</span>
+                    <div class="ml-4 pl-3 border-l border-slate-200 space-y-1.5 my-2">
+                        <a href="{{ route('client.section', 'all-bookings') }}" id="sidebar-subtab-all-bookings"
+                            class="client-sidebar-subtab flex items-center justify-between px-3 py-2 rounded-lg text-decoration-none text-xs font-semibold {{ request()->fullUrlIs('*section/all-bookings*') ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950' }} transition-all">
+                            <span>All Bookings</span>
                         </a>
-                        <a href="{{ route('client.dashboard') }}?tab=new-bookings" id="sidebar-subtab-new-bookings"
-                            onclick="if(window.location.pathname.includes('/client/dashboard')){ event.preventDefault(); switchClientTab('new-bookings'); }"
-                            class="client-sidebar-subtab flex items-center justify-between px-2.5 py-1.5 rounded-lg text-decoration-none text-[11px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-900 transition-all">
-                            <span>⚡ Active Shifts</span>
+                        <a href="{{ route('client.section', 'new-bookings') }}" id="sidebar-subtab-new-bookings"
+                            class="client-sidebar-subtab flex items-center justify-between px-3 py-2 rounded-lg text-decoration-none text-xs font-semibold {{ request()->fullUrlIs('*section/new-bookings*') ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950' }} transition-all">
+                            <span>Active Shifts</span>
                         </a>
-                        <a href="{{ route('client.dashboard') }}?tab=payments" id="sidebar-subtab-payments"
-                            onclick="if(window.location.pathname.includes('/client/dashboard')){ event.preventDefault(); switchClientTab('payments'); }"
-                            class="client-sidebar-subtab flex items-center justify-between px-2.5 py-1.5 rounded-lg text-decoration-none text-[11px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-900 transition-all">
-                            <span>💳 Invoices & Budget</span>
+                        <a href="{{ route('client.section', 'payments') }}" id="sidebar-subtab-payments"
+                            class="client-sidebar-subtab flex items-center justify-between px-3 py-2 rounded-lg text-decoration-none text-xs font-semibold {{ request()->fullUrlIs('*section/payments*') ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950' }} transition-all">
+                            <span>Invoices</span>
                         </a>
-                        <a href="{{ route('client.dashboard') }}?tab=favorites" id="sidebar-subtab-favorites"
-                            onclick="if(window.location.pathname.includes('/client/dashboard')){ event.preventDefault(); switchClientTab('favorites'); }"
-                            class="client-sidebar-subtab flex items-center justify-between px-2.5 py-1.5 rounded-lg text-decoration-none text-[11px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-900 transition-all">
-                            <span>❤️ Saved Crew</span>
+                        <a href="{{ route('client.section', 'favorites') }}" id="sidebar-subtab-favorites"
+                            class="client-sidebar-subtab flex items-center justify-between px-3 py-2 rounded-lg text-decoration-none text-xs font-semibold {{ request()->fullUrlIs('*section/favorites*') ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950' }} transition-all">
+                            <span>Saved Crew</span>
                         </a>
                     </div>
                 </div>
@@ -196,13 +192,13 @@
 
                     <!-- Profile & Resume -->
                     <a href="{{ route('professional.profile') }}"
-                        class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-decoration-none transition-all {{ request()->routeIs('professional.profile') ? 'bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/20' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' }}">
+                        class="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-decoration-none transition-all {{ request()->routeIs('professional.profile') ? 'bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 text-slate-950 font-black shadow-md shadow-amber-500/25' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950' }}">
                         <div class="flex items-center gap-3">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
                             </svg>
-                            <span>My Profile & Resume</span>
+                            <span>MyProfile</span>
                         </div>
                         @if(!$sidebarIsOnboarded)
                             <span
@@ -301,7 +297,7 @@
                                     d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z">
                                 </path>
                             </svg>
-                            <span>Support Desk &amp; Dispute Center</span>
+                            <span>Support</span>
                         </div>
                         @if(!$sidebarIsOnboarded)<span class="text-[10px]">🔒</span>@endif
                     </a>
@@ -407,7 +403,7 @@
                     </a>
                     <a href="{{ route('professional.profile') }}"
                         class="flex items-center justify-between px-3 py-2.5 rounded-xl text-decoration-none text-slate-800 hover:bg-slate-100">
-                        <span>👤 My Profile & Resume</span>
+                        <span>👤 MyProfile</span>
                         @if(!$sidebarIsOnboarded)<span
                             class="text-[9px] bg-amber-500 text-slate-950 font-black px-2 py-0.5 rounded-full">Action
                         Needed</span>@endif

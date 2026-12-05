@@ -127,7 +127,8 @@
                         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                             Primary Category <span class="text-rose-500">*</span>
                         </label>
-                        <select name="category" required class="w-full bg-slate-50/70 border border-slate-200/80 text-slate-900 text-sm rounded-xl px-3 py-2 outline-none focus:bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-400/10 shadow-2xs transition-all font-medium">
+                        <select name="category" id="crew-category-select" required class="w-full bg-slate-50/70 border border-slate-200/80 text-slate-900 text-sm rounded-xl px-3 py-2 outline-none focus:bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-400/10 shadow-2xs transition-all font-medium">
+                            <option value="" disabled {{ old('category') ? '' : 'selected' }}>-- Select a Category --</option>
                             @if(isset($categories) && $categories->count() > 0)
                                 @foreach($categories as $cat)
                                     <option value="{{ $cat->name }}" {{ old('category') == $cat->name ? 'selected' : '' }}>
@@ -135,14 +136,14 @@
                                     </option>
                                 @endforeach
                             @else
-                                <option value="Event Ushers">⚡ Event Ushers</option>
-                                <option value="VIP Hostesses">👑 VIP Hostesses</option>
-                                <option value="Security & Bouncers">🛡️ Security & Bouncers</option>
-                                <option value="Mixologists & Bartenders">🍸 Mixologists & Bartenders</option>
-                                <option value="Protocol Officers">🏛️ Protocol Officers</option>
-                                <option value="Brand Ambassadors">🌟 Brand Ambassadors</option>
-                                <option value="Sound & Stage Technicians">🔊 Sound & Stage Technicians</option>
-                                <option value="Event Photographers">📷 Event Photographers</option>
+                                <option value="Event Ushers" {{ old('category') === 'Event Ushers' ? 'selected' : '' }}>⚡ Event Ushers</option>
+                                <option value="VIP Hostesses" {{ old('category') === 'VIP Hostesses' ? 'selected' : '' }}>👑 VIP Hostesses</option>
+                                <option value="Security & Bouncers" {{ old('category') === 'Security & Bouncers' ? 'selected' : '' }}>🛡️ Security & Bouncers</option>
+                                <option value="Mixologists & Bartenders" {{ old('category') === 'Mixologists & Bartenders' ? 'selected' : '' }}>🍸 Mixologists & Bartenders</option>
+                                <option value="Protocol Officers" {{ old('category') === 'Protocol Officers' ? 'selected' : '' }}>🏛️ Protocol Officers</option>
+                                <option value="Brand Ambassadors" {{ old('category') === 'Brand Ambassadors' ? 'selected' : '' }}>🌟 Brand Ambassadors</option>
+                                <option value="Sound & Stage Technicians" {{ old('category') === 'Sound & Stage Technicians' ? 'selected' : '' }}>🔊 Sound & Stage Technicians</option>
+                                <option value="Event Photographers" {{ old('category') === 'Event Photographers' ? 'selected' : '' }}>📷 Event Photographers</option>
                             @endif
                         </select>
                     </div>
@@ -239,7 +240,7 @@
             <!-- Social Sign Up Buttons with Gradient Border Line -->
             <div class="grid grid-cols-2 gap-3 pt-0.5">
                 <!-- Google with Gradient Border -->
-                <a href="{{ route('social.redirect', ['provider' => 'google', 'type' => 'staff']) }}" 
+                <a href="{{ route('social.redirect', ['provider' => 'google', 'type' => 'staff']) }}" data-social-signup
                     class="p-[1px] rounded-xl bg-gradient-to-r from-slate-200 via-slate-200 to-slate-200 hover:from-orange-400 hover:via-rose-400 hover:to-pink-400 transition-all text-decoration-none group shadow-2xs">
                     <div class="bg-white group-hover:bg-rose-50/30 rounded-[11px] py-2 px-3 flex items-center justify-center gap-2 text-xs font-bold text-slate-700 transition-colors">
                         <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
@@ -253,7 +254,7 @@
                 </a>
 
                 <!-- LinkedIn with Gradient Border -->
-                <a href="{{ route('social.redirect', ['provider' => 'linkedin', 'type' => 'staff']) }}" 
+                <a href="{{ route('social.redirect', ['provider' => 'linkedin', 'type' => 'staff']) }}" data-social-signup
                     class="p-[1px] rounded-xl bg-gradient-to-r from-slate-200 via-slate-200 to-slate-200 hover:from-orange-400 hover:via-rose-400 hover:to-pink-400 transition-all text-decoration-none group shadow-2xs">
                     <div class="bg-white group-hover:bg-rose-50/30 rounded-[11px] py-2 px-3 flex items-center justify-center gap-2 text-xs font-bold text-slate-700 transition-colors">
                         <svg class="w-3.5 h-3.5 fill-[#0A66C2] shrink-0" viewBox="0 0 24 24">
@@ -360,6 +361,21 @@
         const phoneCountry = document.getElementById('crew-phone-country');
         const phoneError = document.getElementById('crew-phone-error');
         const form = document.getElementById('crew-registration-form');
+        const categorySelect = document.getElementById('crew-category-select');
+
+        document.querySelectorAll('[data-social-signup]').forEach((link) => {
+            link.addEventListener('click', (event) => {
+                if (!categorySelect.value) {
+                    event.preventDefault();
+                    categorySelect.reportValidity();
+                    return;
+                }
+
+                const destination = new URL(link.href, window.location.origin);
+                destination.searchParams.set('category', categorySelect.value);
+                link.href = destination.toString();
+            });
+        });
 
         if (!window.intlTelInput) {
             phoneError.textContent = 'The country selector could not be loaded. Please refresh the page and try again.';
