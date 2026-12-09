@@ -496,35 +496,19 @@
                                 <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
                                     SELECT RATE TYPE <span class="text-rose-500">*</span>
                                 </label>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <!-- Negotiable Option -->
-                                    <div id="rate-type-card-negotiable" onclick="setRateType('negotiable')"
-                                        class="cursor-pointer p-4 rounded-2xl border-2 border-amber-500 bg-amber-50/50 hover:bg-amber-50 transition-all flex items-start gap-3.5 shadow-xs">
-                                        <div class="w-5 h-5 rounded-full border-2 border-amber-500 bg-amber-500 flex items-center justify-center shrink-0 mt-0.5 text-white text-[10px] font-black" id="rate-radio-negotiable">
-                                            ✓
-                                        </div>
-                                        <div class="space-y-0.5">
-                                            <div class="text-xs font-black text-slate-900 flex items-center gap-1.5">
-                                                <span>Negotiable Price</span>
-                                                <span class="px-2 py-0.5 rounded-md bg-amber-200 text-amber-900 text-[9px] font-extrabold uppercase">Recommended</span>
-                                            </div>
-                                            <p class="text-[11px] text-slate-500 leading-relaxed font-medium">
-                                                Propose your offer. Crew can accept or discuss counter-offers directly with you in chat.
-                                            </p>
-                                        </div>
-                                    </div>
-
+                                <div class="grid grid-cols-1 gap-4">
                                     <!-- Fixed Option -->
                                     <div id="rate-type-card-fixed" onclick="setRateType('fixed')"
-                                        class="cursor-pointer p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-slate-300 transition-all flex items-start gap-3.5">
-                                        <div class="w-5 h-5 rounded-full border-2 border-slate-300 bg-white flex items-center justify-center shrink-0 mt-0.5 text-white text-[10px] font-black" id="rate-radio-fixed">
+                                        class="cursor-pointer p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/40 transition-all flex items-start gap-3.5">
+                                        <div class="w-5 h-5 rounded-full border-2 border-emerald-500 bg-emerald-500 flex items-center justify-center shrink-0 mt-0.5 text-white text-[10px] font-black" id="rate-radio-fixed">
+                                            ✓
                                         </div>
                                         <div class="space-y-0.5">
                                             <div class="text-xs font-black text-slate-900">
                                                 Fixed Rate Offer
                                             </div>
                                             <p class="text-[11px] text-slate-500 leading-relaxed font-medium">
-                                                Lock in a firm price. Crew members will review and accept your set fixed rate without negotiation.
+                                                Crew members will review your request and submit a quotation. Negotiation is available after the crew offers a quotation.
                                             </p>
                                         </div>
                                     </div>
@@ -559,17 +543,12 @@
 
                                 <div>
                                     <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
-                                        ESTIMATED TOTAL ESCROW BUDGET
+                                        QUOTATION & PRICING
                                     </label>
-                                    <div class="w-full bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 space-y-1">
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-xs font-bold text-slate-600">Total Commitment:</span>
-                                            <span id="calculated_budget_display" class="text-sm font-black text-emerald-700 bg-white px-3 py-1 rounded-xl shadow-xs border border-emerald-100">
-                                                KES {{ number_format($baseDailyRate) }}
-                                            </span>
-                                        </div>
-                                        <p id="budget_breakdown_note" class="text-[10px] text-slate-400 font-medium">
-                                            1 Day × 1 Crew Member @ KES {{ number_format($baseDailyRate) }}/day
+                                    <div class="w-full bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-1">
+                                        <span class="text-xs font-bold text-slate-800 block">Amount confirmed after crew quotation</span>
+                                        <p class="text-[11px] text-slate-500 font-medium">
+                                            The final amount will appear once the crew reviews your request and submits a quotation.
                                         </p>
                                     </div>
                                 </div>
@@ -592,19 +571,40 @@
                                 <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
                                     CREW DUTIES
                                 </label>
-                                <input type="text" id="crew_duties" name="crew_duties" value="{{ old('crew_duties', 'Guest check-in, seating assistance') }}"
-                                    placeholder="Guest check-in, seating assistance"
-                                    oninput="syncSidebarValues()"
-                                    class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm placeholder-slate-400 outline-none focus:border-rose-500 focus:bg-white transition-all">
+                                <input type="hidden" id="crew_duties" name="crew_duties" value="{{ old('crew_duties', 'Guest check-in, Seating assistance') }}">
+                                <div id="crew-duties-pills" class="flex flex-wrap gap-2 mb-2.5"></div>
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="custom-duty-input" placeholder="Add custom duty..."
+                                        class="flex-1 bg-[#FAF9F6] border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-slate-900 focus:bg-white">
+                                    <button type="button" onclick="addCustomDutyPill()"
+                                        class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer">
+                                        + Add More
+                                    </button>
+                                </div>
                             </div>
 
                             <div>
                                 <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">
                                     DRESS CODE
                                 </label>
-                                <input type="text" id="dress_code" name="dress_code" value="{{ old('dress_code', 'Black Suit / Formal') }}"
-                                    placeholder="e.g. Black Suit / Formal"
-                                    class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm placeholder-slate-400 outline-none focus:border-rose-500 focus:bg-white transition-all">
+                                @php
+                                    $selectedDressCode = old('dress_code', 'Black Suit / Formal');
+                                    $dressCodeOptions = [
+                                        'Black Suit / Formal',
+                                        'All-Black Event Crew Attire',
+                                        'Smart Casual (Polo & Chinos)',
+                                        'Client-Provided Uniform / T-Shirt',
+                                        'Traditional / Cultural Attire',
+                                        'High-Visibility / Safety Gear',
+                                        'Member Available Attire',
+                                    ];
+                                @endphp
+                                <select id="dress_code" name="dress_code"
+                                    class="w-full bg-[#FAF9F6] border border-slate-200 rounded-2xl px-5 py-4 text-slate-900 text-sm outline-none focus:border-rose-500 focus:bg-white transition-all font-semibold">
+                                    @foreach($dressCodeOptions as $dcOpt)
+                                        <option value="{{ $dcOpt }}" @selected($selectedDressCode === $dcOpt)>{{ $dcOpt }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                         </div>
 
@@ -828,13 +828,13 @@
                             </div>
                         </div>
 
-                        <div class="sm:text-right bg-white sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-emerald-100 w-full sm:w-auto">
-                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">ESTIMATED TOTAL BUDGET</span>
-                            <div id="review-total-budget" class="text-base sm:text-lg font-black text-emerald-700">
-                                KES {{ number_format($initialTotalBudget) }} Total
+                        <div class="sm:text-right bg-white sm:bg-transparent p-3 sm:p-0 rounded-xl border sm:border-0 border-slate-200 w-full sm:w-auto">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">PRICING</span>
+                            <div class="text-sm font-black text-slate-800">
+                                Pending Crew Quotation
                             </div>
-                            <span id="review-budget-sub" class="text-[10px] text-slate-400 font-medium block">
-                                1 Day × 1 Crew Member
+                            <span class="text-[10px] text-slate-400 font-medium block">
+                                Confirmed after crew offer
                             </span>
                         </div>
                     </div>
@@ -1334,3 +1334,91 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 @endsection
+
+<script>
+(function () {
+    const DUTY_POOL_BY_CATEGORY = {
+        usher: ['Guest check-in', 'Seating assistance', 'VIP escorting', 'Badge scanning', 'Stage direction'],
+        security: ['Access control', 'Crowd management', 'VIP protection', 'Bag & ticket check', 'Perimeter patrol'],
+        audio: ['Soundcheck & setup', 'Live mixing', 'Mic management', 'Stage monitoring', 'Equipment strike'],
+        media: ['Event photography', 'Videography', 'Live streaming', 'Highlight reel', 'Backstage coverage'],
+        host: ['Event hosting / MC', 'Stage announcements', 'Panel moderation', 'Audience engagement'],
+        brand: ['Product sampling', 'Lead capture', 'Flyer distribution', 'Booth engagement'],
+        default: ['Guest check-in', 'Seating assistance', 'Setup & logistics', 'Crowd guidance', 'VIP support']
+    };
+
+    function getCategoryDuties() {
+        const catEl = document.querySelector('[name="category"]');
+        const raw = (catEl ? catEl.value : '').toLowerCase();
+        if (raw.includes('usher') || raw.includes('protocol') || raw.includes('hospitality')) return DUTY_POOL_BY_CATEGORY.usher;
+        if (raw.includes('security') || raw.includes('bouncer')) return DUTY_POOL_BY_CATEGORY.security;
+        if (raw.includes('audio') || raw.includes('sound') || raw.includes('tech') || raw.includes('light')) return DUTY_POOL_BY_CATEGORY.audio;
+        if (raw.includes('photo') || raw.includes('video') || raw.includes('media')) return DUTY_POOL_BY_CATEGORY.media;
+        if (raw.includes('mc') || raw.includes('host')) return DUTY_POOL_BY_CATEGORY.host;
+        if (raw.includes('brand') || raw.includes('promo') || raw.includes('model')) return DUTY_POOL_BY_CATEGORY.brand;
+        return DUTY_POOL_BY_CATEGORY.default;
+    }
+
+    function getSelectedDuties() {
+        const input = document.getElementById('crew_duties');
+        if (!input || !input.value) return [];
+        return input.value.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    function setSelectedDuties(list) {
+        const input = document.getElementById('crew_duties');
+        if (input) input.value = list.join(', ');
+        if (typeof syncSidebarValues === 'function') syncSidebarValues();
+        renderDutyPills();
+    }
+
+    window.toggleDutyPill = function (duty) {
+        const current = getSelectedDuties();
+        const exists = current.some(d => d.toLowerCase() === duty.toLowerCase());
+        const next = exists
+            ? current.filter(d => d.toLowerCase() !== duty.toLowerCase())
+            : [...current, duty];
+        setSelectedDuties(next);
+    };
+
+    window.addCustomDutyPill = function () {
+        const customInput = document.getElementById('custom-duty-input');
+        if (!customInput) return;
+        const val = customInput.value.trim();
+        if (!val) return;
+        const current = getSelectedDuties();
+        if (!current.some(d => d.toLowerCase() === val.toLowerCase())) {
+            setSelectedDuties([...current, val]);
+        }
+        customInput.value = '';
+    };
+
+    function renderDutyPills() {
+        const container = document.getElementById('crew-duties-pills');
+        if (!container) return;
+        const selected = getSelectedDuties();
+        const basePool = getCategoryDuties();
+        const allPills = [...basePool];
+        selected.forEach(s => {
+            if (!allPills.some(p => p.toLowerCase() === s.toLowerCase())) {
+                allPills.push(s);
+            }
+        });
+
+        container.innerHTML = allPills.map(duty => {
+            const active = selected.some(s => s.toLowerCase() === duty.toLowerCase());
+            const cls = active
+                ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white border border-slate-900 cursor-pointer transition-all'
+                : 'px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:border-slate-400 cursor-pointer transition-all';
+            const prefix = active ? '? ' : '+ ';
+            return <button type="button" onclick="toggleDutyPill('')" class=""></button>;
+        }).join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        renderDutyPills();
+        const catEl = document.querySelector('[name="category"]');
+        if (catEl) catEl.addEventListener('change', renderDutyPills);
+    });
+})();
+</script>

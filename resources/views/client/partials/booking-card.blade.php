@@ -26,10 +26,6 @@
                 Agreement
             </a>
 
-            <button type="button" onclick="openNegotiationModal({{ $req->id }}, {{ $req->budget ?: 250 }})" class="text-xs text-indigo-700 font-bold bg-indigo-50 hover:bg-indigo-600 hover:text-white px-3 py-1.5 rounded-xl border border-indigo-200 transition-all cursor-pointer">
-                Negotiate Rate
-            </button>
-
             @if(!in_array($req->status, ['completed', 'cancelled']))
                 <button type="button" onclick="openRescheduleModal({{ $req->id }}, '{{ $req->event_date ? $req->event_date->format('Y-m-d') : date('Y-m-d') }}')" class="text-xs text-sky-700 font-bold bg-sky-50 hover:bg-sky-600 hover:text-white px-3 py-1.5 rounded-xl border border-sky-200 transition-all cursor-pointer">
                     Reschedule
