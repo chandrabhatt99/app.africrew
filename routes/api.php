@@ -26,6 +26,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [ClientApiController::class, 'register']);
         Route::post('/login', [ClientApiController::class, 'login']);
         Route::post('/google-login', [GoogleMobileAuthController::class, 'client'])->middleware('throttle:10,1');
+        Route::post('/linkedin-login', [\App\Http\Controllers\Api\LinkedInMobileAuthController::class, 'client'])->middleware('throttle:10,1');
         Route::get('/profile', [ClientApiController::class, 'profile']);
         Route::match(['put', 'post'], '/profile', [ClientMobileController::class, 'updateProfile']);
         Route::post('/logout', [ClientApiController::class, 'logout']);
@@ -74,6 +75,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/register', [CrewApiController::class, 'register']);
         Route::post('/login', [CrewApiController::class, 'login']);
         Route::post('/google-login', [GoogleMobileAuthController::class, 'crew'])->middleware('throttle:10,1');
+        Route::post('/linkedin-login', [\App\Http\Controllers\Api\LinkedInMobileAuthController::class, 'crew'])->middleware('throttle:10,1');
         Route::get('/profile', [CrewApiController::class, 'profile']);
         Route::post('/logout', [CrewApiController::class, 'logout']);
         Route::post('/forgot-password', [CrewMobileController::class, 'forgotPassword']);

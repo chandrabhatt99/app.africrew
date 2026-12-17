@@ -57,9 +57,9 @@ class CrewApiController extends Controller
             'city' => $request->city ?: 'Nairobi',
             'country' => $request->country ?: 'Kenya',
             'password' => Hash::make($request->password),
-            'email_verified_at' => now(),
-            'is_onboarded' => true,
-            'status' => 'approved',
+            'email_verified_at' => null,
+            'is_onboarded' => false,
+            'status' => 'pending',
             'api_token' => hash('sha256', $apiToken),
             'verification_token' => Str::random(40),
         ]);
