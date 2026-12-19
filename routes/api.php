@@ -169,3 +169,15 @@ Route::prefix('mpesa')->group(function () {
 Route::prefix('paystack')->group(function () {
     Route::post('/webhook', [\App\Http\Controllers\PaystackController::class, 'webhook'])->name('api.paystack.webhook');
 });
+
+
+// Mobile Parity APIs (Availability Calendar, Post-Payment Contract Signing, Reviews, Connect Tabs)
+Route::middleware('auth:sanctum')->prefix('v1')->group(function () {
+    Route::get('/crew/availability-calendar', [\App\Http\Controllers\Api\MobileParityController::class, 'getAvailabilityCalendar']);
+    Route::post('/crew/availability-calendar', [\App\Http\Controllers\Api\MobileParityController::class, 'updateAvailabilityCalendar']);
+    Route::post('/contracts/{id}/sign-post-payment', [\App\Http\Controllers\Api\MobileParityController::class, 'signContractPostPayment']);
+    Route::post('/crew/reviews/{id}/respond', [\App\Http\Controllers\Api\MobileParityController::class, 'respondToReview']);
+    Route::post('/crew/reviews/{id}/report', [\App\Http\Controllers\Api\MobileParityController::class, 'reportReview']);
+    Route::get('/messages/groups', [\App\Http\Controllers\Api\MobileParityController::class, 'messageGroups']);
+    Route::get('/messages/complaints', [\App\Http\Controllers\Api\MobileParityController::class, 'messageComplaints']);
+});
