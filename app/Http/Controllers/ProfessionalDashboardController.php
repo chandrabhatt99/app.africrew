@@ -996,6 +996,24 @@ class ProfessionalDashboardController extends Controller
             }
         }
 
+        if ($professional->status === 'approved') {
+            unset($data['full_name'], $data['first_name'], $data['last_name'], $data['category'], $data['status'], $data['is_public']);
+
+            foreach (['experience_records', 'referees'] as $appendOnlyKey) {
+                if (isset($data[$appendOnlyKey]) && is_array($data[$appendOnlyKey])) {
+                    $existing = is_array($professional->{$appendOnlyKey}) ? $professional->{$appendOnlyKey} : [];
+                    $newItems = array_slice($data[$appendOnlyKey], count($existing));
+                    $data[$appendOnlyKey] = array_merge($existing, $newItems);
+                }
+            }
+        }
+
+        if (isset($data['skills'])) {
+            $skillsArr = is_array($data['skills']) ? $data['skills'] : array_map('trim', explode(',', (string) $data['skills']));
+            $skillsArr = array_slice(array_values(array_filter($skillsArr)), 0, 3);
+            $data['skills'] = implode(', ', $skillsArr);
+        }
+
         $professional->update($data);
 
         // Send profile updated email notification
