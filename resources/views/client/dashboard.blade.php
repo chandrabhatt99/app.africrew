@@ -1069,8 +1069,35 @@ function openDirectChatModal(profName, profId) {
         showCancelButton: true,
         confirmButtonText: 'Send Message 💬',
         confirmButtonColor: '#0F172A',
+        showLoaderOnConfirm: true,
         preConfirm: () => {
-            return document.getElementById('swal-chat-input').value;
+            const msgText = (document.getElementById('swal-chat-input')?.value || '').trim();
+            if (!msgText) {
+                Swal.showValidationMessage('Please enter a message.');
+                return false;
+            }
+            return fetch('{{ route("messages.send") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: JSON.stringify({
+                    professional_id: profId,
+                    message: msgText
+                })
+            })
+            .then(async res => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data.success === false) {
+                    throw new Error(data.error || data.message || 'Failed to send message.');
+                }
+                return data;
+            })
+            .catch(err => {
+                Swal.showValidationMessage(err.message || 'Failed to send message.');
+            });
         }
     }).then((result) => {
         if (result.isConfirmed && result.value) {

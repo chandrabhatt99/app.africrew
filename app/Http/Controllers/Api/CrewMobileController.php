@@ -1553,28 +1553,19 @@ class CrewMobileController extends Controller
     /**
      * Send Message to Client.
      */
-    public function sendMessage(Request $request): JsonResponse
+    public function sendMessage(Request $request, \App\Services\DirectMessageService $messageService): JsonResponse
     {
         $crew = $this->getCrew($request);
         if (!$crew) {
             return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
         }
 
-        $user = User::where('email', $crew->email)->first();
-        if (!$user) {
-            // Create shadow user record if needed for message foreign key
-            $user = User::create([
-                'name' => $crew->full_name,
-                'email' => $crew->email,
-                'password' => $crew->password,
-                'phone' => $crew->phone,
-                'role' => 'professional',
-            ]);
-        }
+        $user = $messageService->ensureUserForProfessional($crew);
 
         $validator = Validator::make($request->all(), [
-            'receiver_id' => ['required', 'exists:users,id'],
-            'message' => ['required', 'string', 'max:2000'],
+            'receiver_id' => ['required_without:staffing_request_id', 'nullable', 'exists:users,id'],
+            'message' => ['required_without:attachment', 'nullable', 'string', 'max:2000'],
+            'attachment' => ['nullable', 'file', 'max:10240'],
             'staffing_request_id' => ['nullable', 'exists:staffing_requests,id'],
         ]);
 
@@ -1582,12 +1573,11 @@ class CrewMobileController extends Controller
             return response()->json(['status' => false, 'errors' => $validator->errors()], 422);
         }
 
-        $msg = Message::create([
-            'sender_id' => $user->id,
+        $msg = $messageService->send($user, [
             'receiver_id' => $request->receiver_id,
             'staffing_request_id' => $request->staffing_request_id,
-            'message' => trim($request->message),
-            'is_read' => false,
+            'message' => $request->message,
+            'attachment' => $request->file('attachment'),
         ]);
 
         return response()->json([
@@ -1598,9 +1588,56 @@ class CrewMobileController extends Controller
                 'sender_id' => $msg->sender_id,
                 'receiver_id' => $msg->receiver_id,
                 'message' => $msg->message,
+                'attachment_url' => $msg->attachment_path ? get_storage_url($msg->attachment_path) : null,
                 'created_at' => $msg->created_at->toIso8601String(),
             ],
         ], 201);
+    }
+
+    /**
+     * Send Quick Bid / Pitch Email to a prospective client.
+     */
+    public function sendQuickBid(Request $request, \App\Services\QuickBidService $quickBidService): JsonResponse
+    {
+        $crew = $this->getCrew($request);
+        if (!$crew) {
+            return response()->json(['status' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'recipient_name' => ['required', 'string', 'max:150'],
+            'recipient_email' => ['required', 'email', 'max:150'],
+            'gig_title' => ['required', 'string', 'max:200'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation errors occurred.',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $sent = $quickBidService->sendBidEmail(
+            crew: $crew,
+            recipientName: trim($request->recipient_name),
+            recipientEmail: strtolower(trim($request->recipient_email)),
+            gigTitle: trim($request->gig_title),
+            note: $request->note ? trim($request->note) : null,
+        );
+
+        if (!$sent) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Failed to send bid email. Please try again later.',
+            ], 500);
+        }
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Bid email and verified profile sent successfully.',
+        ]);
     }
 
     /**

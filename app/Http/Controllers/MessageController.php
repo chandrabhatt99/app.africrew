@@ -493,7 +493,7 @@ class MessageController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse|JsonResponse
+    public function store(Request $request, \App\Services\DirectMessageService $messageService): RedirectResponse|JsonResponse
     {
         $user = $this->getAuthenticatedUser($request);
         if (!$user) {
@@ -502,6 +502,7 @@ class MessageController extends Controller
 
         $data = $request->validate([
             'receiver_id' => ['nullable', 'exists:users,id'],
+            'professional_id' => ['nullable', 'exists:professionals,id'],
             'message' => ['nullable', 'string', 'max:2000'],
             'attachment' => ['nullable', 'file', 'max:10240'],
             'staffing_request_id' => ['nullable', 'exists:staffing_requests,id'],
@@ -515,107 +516,14 @@ class MessageController extends Controller
             return back()->with('error', 'Please enter a message or choose a file attachment.');
         }
 
-        $attachmentPath = null;
-        $attachmentName = null;
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            $attachmentName = $file->getClientOriginalName();
-            $attachmentPath = $file->store('message_attachments', 'public');
-        }
-
-        $receiverId = $data['receiver_id'] ?? null;
-
-        // Dynamically resolve receiver ID if not explicitly provided
-        if (!$receiverId && !empty($data['staffing_request_id'])) {
-            $sReq = StaffingRequest::find($data['staffing_request_id']);
-            if ($sReq) {
-                // Ensure client user exists
-                if (!$sReq->user_id && !empty($sReq->email)) {
-                    $clientUser = User::where('email', $sReq->email)->first();
-                    if (!$clientUser) {
-                        $clientUser = User::create([
-                            'name' => $sReq->full_name ?: 'Client',
-                            'email' => $sReq->email,
-                            'password' => Hash::make(Str::random(64)),
-                            'role' => 'client',
-                        ]);
-                    }
-                    $sReq->update(['user_id' => $clientUser->id]);
-                }
-
-                $prof = Professional::where('email', $user->email)->first();
-                if ($prof) {
-                    // Sender is Crew -> Receiver is Client
-                    $receiverId = $sReq->user_id;
-                } else {
-                    // Sender is Client -> Receiver is Crew
-                    $prop = Proposal::where('staffing_request_id', $sReq->id)->first();
-                    if ($prop && $prop->professional) {
-                        $crewUser = User::firstOrCreate(
-                            ['email' => $prop->professional->email],
-                            [
-                                'name' => $prop->professional->full_name,
-                                'password' => Hash::make(Str::random(64)),
-                                'role' => 'professional'
-                            ]
-                        );
-                        $receiverId = $crewUser->id;
-                    } else {
-                        $as = StaffingAssignment::where('staffing_request_id', $sReq->id)->first();
-                        if ($as && $as->professional) {
-                            $crewUser = User::firstOrCreate(
-                                ['email' => $as->professional->email],
-                                [
-                                    'name' => $as->professional->full_name,
-                                    'password' => Hash::make(Str::random(64)),
-                                    'role' => 'professional'
-                                ]
-                            );
-                            $receiverId = $crewUser->id;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (!$receiverId && !empty($data['proposal_id'])) {
-            $prop = Proposal::with(['staffingRequest', 'professional'])->find($data['proposal_id']);
-            if ($prop) {
-                if ($user->id === $prop->staffingRequest?->user_id) {
-                    $crewUser = User::firstOrCreate(
-                        ['email' => $prop->professional?->email],
-                        [
-                            'name' => $prop->professional?->full_name ?: 'Crew Member',
-                            'password' => Hash::make(Str::random(64)),
-                            'role' => 'professional'
-                        ]
-                    );
-                    $receiverId = $crewUser->id;
-                } else {
-                    $receiverId = $prop->staffingRequest?->user_id;
-                }
-            }
-        }
-
-        if (!$receiverId) {
-            $receiverId = User::where('is_admin', true)->first()?->id ?? 1;
-        }
-
-        $msg = Message::create([
-            'sender_id' => $user->id,
-            'receiver_id' => $receiverId,
+        $msg = $messageService->send($user, [
+            'receiver_id' => $data['receiver_id'] ?? null,
+            'professional_id' => $data['professional_id'] ?? null,
             'staffing_request_id' => $data['staffing_request_id'] ?? null,
             'proposal_id' => $data['proposal_id'] ?? null,
-            'message' => $data['message'] ?? ($attachmentName ? "📎 Attachment: {$attachmentName}" : ''),
-            'attachment_path' => $attachmentPath,
-            'attachment_name' => $attachmentName,
+            'message' => $data['message'] ?? null,
+            'attachment' => $request->file('attachment'),
         ]);
-
-        try {
-            event(new NewMessageSent($msg));
-        } catch (\Throwable $e) {
-            // Fallback if broadcast server is offline
-        }
 
         $msg->load(['sender', 'receiver']);
         $msg->attachment_url = get_storage_url($msg->attachment_path);

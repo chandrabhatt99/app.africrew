@@ -227,6 +227,7 @@ Route::prefix('professional')->name('professional.')->group(function () {
     Route::post('/gallery/delete', [ProfessionalDashboardController::class, 'deleteGalleryPhoto'])->name('gallery.delete');
     Route::get('/shifts', [ProfessionalDashboardController::class, 'shifts'])->name('shifts');
     Route::get('/my-gigs', [ProfessionalDashboardController::class, 'shifts'])->name('my-gigs');
+    Route::post('/bids/send', [ProfessionalDashboardController::class, 'sendQuickBid'])->name('bids.send');
     Route::post('/availability', [ProfessionalDashboardController::class, 'updateAvailability'])->name('availability.update');
     Route::get('/connect', [\App\Http\Controllers\MessageController::class, 'index'])->name('connect');
     Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('messages');

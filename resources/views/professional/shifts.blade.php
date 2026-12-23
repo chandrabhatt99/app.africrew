@@ -1325,7 +1325,7 @@
     }
 
     // Quick Bid Form Submission
-    function submitQuickBid() {
+    async function submitQuickBid() {
         const name = document.getElementById('bid-recipient-name')?.value.trim();
         const email = document.getElementById('bid-recipient-email')?.value.trim();
         const title = document.getElementById('bid-gig-title')?.value.trim();
@@ -1336,30 +1336,55 @@
             return;
         }
 
-        const sentList = document.getElementById('sent-bids-list');
-        if (sentList) {
-            const div = document.createElement('div');
-            div.className = 'p-3.5 bg-white border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs';
-            div.innerHTML = `
-                <div>
-                    <b class="font-black text-slate-900 block">${escapeHtml(title)}</b>
-                    <span class="text-[11px] text-slate-500">To ${escapeHtml(name)} • ${escapeHtml(email)} • Today</span>
-                    ${note ? `<p class="text-[11px] text-slate-600 italic mt-0.5">“${escapeHtml(note)}”</p>` : ''}
-                </div>
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-200">
-                    Sent / Waiting
-                </span>
-            `;
-            sentList.prepend(div);
+        try {
+            const response = await fetch('{{ route("professional.bids.send") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: JSON.stringify({
+                    recipient_name: name,
+                    recipient_email: email,
+                    gig_title: title,
+                    note: note || null
+                })
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+                alert(data.message || 'Failed to send bid email. Please try again.');
+                return;
+            }
+
+            const sentList = document.getElementById('sent-bids-list');
+            if (sentList) {
+                const div = document.createElement('div');
+                div.className = 'p-3.5 bg-white border border-slate-200 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs';
+                div.innerHTML = `
+                    <div>
+                        <b class="font-black text-slate-900 block">${escapeHtml(title)}</b>
+                        <span class="text-[11px] text-slate-500">To ${escapeHtml(name)} • ${escapeHtml(email)} • Today</span>
+                        ${note ? `<p class="text-[11px] text-slate-600 italic mt-0.5">“${escapeHtml(note)}”</p>` : ''}
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-200">
+                        Sent / Waiting
+                    </span>
+                `;
+                sentList.prepend(div);
+            }
+
+            // Reset
+            document.getElementById('bid-recipient-name').value = '';
+            document.getElementById('bid-recipient-email').value = '';
+            document.getElementById('bid-gig-title').value = '';
+            document.getElementById('bid-note').value = '';
+
+            showMyGigsToast(data.message || `Bid email and verified CV sent to ${email} successfully!`);
+        } catch (err) {
+            alert('Network error while sending bid email. Please try again.');
         }
-
-        // Reset
-        document.getElementById('bid-recipient-name').value = '';
-        document.getElementById('bid-recipient-email').value = '';
-        document.getElementById('bid-gig-title').value = '';
-        document.getElementById('bid-note').value = '';
-
-        showMyGigsToast(`Bid email and verified CV sent to ${email} successfully!`);
     }
 
     // Add Gig Modal

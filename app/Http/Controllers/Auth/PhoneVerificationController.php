@@ -213,6 +213,7 @@ class PhoneVerificationController extends Controller
         // =====================================================================
         if ($type === 'crew') {
             $token = Str::random(40);
+            $apiToken = $request->is('api/*') ? Str::random(60) : null;
 
             $professional = Professional::create([
                 'full_name' => ucwords(mb_strtolower(trim($data['full_name']))),
@@ -222,6 +223,7 @@ class PhoneVerificationController extends Controller
                 'category' => $data['category'],
                 'password' => Hash::make($data['password']),
                 'verification_token' => $token,
+                'api_token' => $apiToken ? hash('sha256', $apiToken) : null,
                 'email_verified_at' => null,
                 'is_onboarded' => false,
                 'status' => 'pending',
@@ -241,28 +243,47 @@ class PhoneVerificationController extends Controller
                 ]
             );
 
-            session([
-                'pending_email' => $professional->email,
-                'submitted_name' => $professional->full_name,
-                'submitted_email' => $professional->email,
-                'submitted_category' => $professional->category,
-                'ref_id' => 'AFR-CRW-' . str_pad($professional->id, 5, '0', STR_PAD_LEFT),
-                'verification_token' => $token,
-            ]);
+            if (!$request->is('api/*')) {
+                session([
+                    'pending_email' => $professional->email,
+                    'submitted_name' => $professional->full_name,
+                    'submitted_email' => $professional->email,
+                    'submitted_category' => $professional->category,
+                    'ref_id' => 'AFR-CRW-' . str_pad($professional->id, 5, '0', STR_PAD_LEFT),
+                    'verification_token' => $token,
+                ]);
+                session()->forget(['otp_pending_phone', 'otp_pending_type']);
+            }
 
             // Notifications
             EmailNotificationService::sendApplicationReceivedToCrew($professional);
             SmsNotificationService::sendCrewRegistrationWelcome($professional);
 
-            session()->forget(['otp_pending_phone', 'otp_pending_type']);
-
-            return response()->json([
+            $response = [
                 'success' => true,
                 'message' => 'Mobile number verified and account created successfully!',
                 'redirect_url' => route('staff.verify.notice'),
-            ]);
+            ];
+
+            if ($apiToken) {
+                $response['token'] = $apiToken;
+                $response['token_type'] = 'Bearer';
+                $response['crew'] = [
+                    'id' => $professional->id,
+                    'full_name' => $professional->full_name,
+                    'username' => $professional->username,
+                    'email' => $professional->email,
+                    'phone' => $professional->phone,
+                    'category' => $professional->category,
+                    'status' => $professional->status,
+                ];
+            }
+
+            return response()->json($response);
         } else {
             // Client account creation
+            $apiToken = $request->is('api/*') ? Str::random(60) : null;
+
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -270,24 +291,40 @@ class PhoneVerificationController extends Controller
                 'company_name' => $data['company_name'] ?? null,
                 'password' => Hash::make($data['password']),
                 'role' => 'client',
+                'api_token' => $apiToken ? hash('sha256', $apiToken) : null,
             ]);
 
-            session()->forget('professional_id');
-            session()->regenerate();
-
-            Auth::login($user);
+            if (!$request->is('api/*')) {
+                session()->forget('professional_id');
+                session()->regenerate();
+                Auth::login($user);
+                session()->forget(['otp_pending_phone', 'otp_pending_type']);
+            }
 
             // Notifications
             EmailNotificationService::sendClientWelcome($user);
             SmsNotificationService::sendClientRegistrationWelcome($user);
 
-            session()->forget(['otp_pending_phone', 'otp_pending_type']);
-
-            return response()->json([
+            $response = [
                 'success' => true,
                 'message' => 'Mobile number verified and Client account created successfully!',
                 'redirect_url' => route('client.dashboard'),
-            ]);
+            ];
+
+            if ($apiToken) {
+                $response['token'] = $apiToken;
+                $response['token_type'] = 'Bearer';
+                $response['user'] = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'company_name' => $user->company_name,
+                    'role' => $user->role,
+                ];
+            }
+
+            return response()->json($response);
         }
     }
 

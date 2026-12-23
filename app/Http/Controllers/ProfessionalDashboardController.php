@@ -1637,4 +1637,39 @@ class ProfessionalDashboardController extends Controller
         $statusLabel = $review->is_visible ? 'VISIBLE on your public profile' : 'HIDDEN from your public profile';
         return back()->with('success', "Review visibility updated: Review is now {$statusLabel}.");
     }
+
+    public function sendQuickBid(Request $request, \App\Services\QuickBidService $quickBidService): \Illuminate\Http\JsonResponse
+    {
+        $professional = $this->getAuthenticatedProfessional($request);
+        if (!$professional) {
+            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
+        }
+
+        $validated = $request->validate([
+            'recipient_name' => ['required', 'string', 'max:150'],
+            'recipient_email' => ['required', 'email', 'max:150'],
+            'gig_title' => ['required', 'string', 'max:200'],
+            'note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $sent = $quickBidService->sendBidEmail(
+            crew: $professional,
+            recipientName: trim($validated['recipient_name']),
+            recipientEmail: strtolower(trim($validated['recipient_email'])),
+            gigTitle: trim($validated['gig_title']),
+            note: isset($validated['note']) ? trim($validated['note']) : null,
+        );
+
+        if (!$sent) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to send bid email. Please try again later.',
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Bid email and verified CV sent to {$validated['recipient_email']} successfully!",
+        ]);
+    }
 }

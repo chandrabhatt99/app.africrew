@@ -19,6 +19,15 @@ use App\Http\Controllers\MpesaController;
 Route::prefix('v1')->group(function () {
 
     // ==========================================
+    // 0. PHONE OTP VERIFICATION (SMS)
+    // ==========================================
+    Route::prefix('auth/phone')->group(function () {
+        Route::post('/send-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'sendRegistrationOtp'])->middleware('throttle:5,1');
+        Route::post('/verify-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'verifyRegistrationOtp'])->middleware('throttle:5,1');
+        Route::post('/resend-otp', [\App\Http\Controllers\Auth\PhoneVerificationController::class, 'resendRegistrationOtp'])->middleware('throttle:5,1');
+    });
+
+    // ==========================================
     // 1. CLIENT MOBILE APP SUITE
     // ==========================================
     Route::prefix('client')->group(function () {
@@ -121,6 +130,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/messages', [CrewMobileController::class, 'getConversations']);
         Route::post('/messages', [CrewMobileController::class, 'sendMessage']);
         Route::post('/messages/propose-rate', [CrewMobileController::class, 'proposeRate']);
+        Route::post('/bids/send', [CrewMobileController::class, 'sendQuickBid']);
 
         // Support & Help Desk
         Route::get('/support/tickets', [CrewMobileController::class, 'getSupportTickets']);
