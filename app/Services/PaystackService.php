@@ -323,6 +323,16 @@ class PaystackService
         // Notify assigned crew that deposit is secured in escrow
         EmailNotificationService::sendDepositSecuredToAllCrew($staffingRequest);
 
+        $pushService = app(FirebasePushService::class);
+        if ($staffingRequest->user_id) {
+            $pushService->sendToClient(
+                (int) $staffingRequest->user_id,
+                'Payment Confirmed',
+                "KES " . number_format((float) $transaction->amount, 2) . " received for {$staffingRequest->event_name}.",
+                ['type' => 'payment_confirmed', 'booking_id' => $staffingRequest->id]
+            );
+        }
+
         $assignments = $staffingRequest->assignments()->with('professional')->get();
         if ($assignments->isNotEmpty()) {
             $assignedCount = $assignments->count();
@@ -333,6 +343,12 @@ class PaystackService
                         $assignment->professional,
                         $staffingRequest,
                         $perCrewPayout
+                    );
+                    $pushService->sendToCrew(
+                        (int) $assignment->professional->id,
+                        'Deposit Secured in Escrow',
+                        "Client deposit secured for {$staffingRequest->event_name}.",
+                        ['type' => 'deposit_secured', 'booking_id' => $staffingRequest->id]
                     );
                 }
             }

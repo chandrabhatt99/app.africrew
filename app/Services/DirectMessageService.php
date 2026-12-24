@@ -65,6 +65,28 @@ class DirectMessageService
             ]);
         }
 
+        try {
+            $receiver = User::find($receiverId);
+            if ($receiver) {
+                $preview = mb_strimwidth($messageText, 0, 120, '...');
+                app(FirebasePushService::class)->sendToUser(
+                    user: $receiver,
+                    title: 'New message from ' . ($sender->name ?: 'AfriCrew'),
+                    body: $preview !== '' ? $preview : 'Sent an attachment',
+                    data: [
+                        'type' => 'chat_message',
+                        'message_id' => $msg->id,
+                        'sender_id' => $sender->id,
+                        'staffing_request_id' => $msg->staffing_request_id,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::warning('FCM push failed on direct message: ' . $e->getMessage(), [
+                'message_id' => $msg->id,
+            ]);
+        }
+
         return $msg;
     }
 

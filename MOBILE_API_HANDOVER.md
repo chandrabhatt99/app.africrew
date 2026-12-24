@@ -197,7 +197,89 @@ Rate-limited to `5` requests per minute (`throttle:5,1`).
 
 ---
 
-## 4. Environment & Setup Checklist for React Native
+## 4. Legal Documents APIs (Terms & Privacy Policy)
+
+Public endpoints (no auth token required) parsed directly from the canonical web legal pages:
+
+- **Summary / Links:** `GET /api/v1/legal`
+- **Terms & Conditions:** `GET /api/v1/terms-conditions` (alias: `GET /api/v1/terms`)
+- **Privacy Policy:** `GET /api/v1/privacy-policy` (alias: `GET /api/v1/privacy`)
+
+**Sample Response (`200 OK`):**
+```json
+{
+  "status": true,
+  "document": {
+    "type": "terms_and_conditions",
+    "title": "Platform Terms & Conditions",
+    "version": "2.1",
+    "effective_date": "2026-09-28",
+    "summary": "These Terms govern your use of AfriCrew’s website...",
+    "company": {
+      "name": "AfriCrew Limited",
+      "registration_number": "PVT-VQ1EBZPZ",
+      "support_email": "support@africrew.com",
+      "legal_email": "legal@africrew.com"
+    },
+    "web_url": "https://app.africrew.com/terms-conditions",
+    "sections_count": 27,
+    "sections": [
+      {
+        "id": "sec-1",
+        "number": "1",
+        "title": "Who we are and what we provide",
+        "content": "...",
+        "html": "<p>...</p>"
+      }
+    ],
+    "full_text": "...",
+    "full_html": "..."
+  }
+}
+```
+
+---
+
+## 5. Firebase Push Notifications (FCM)
+
+The backend uses **Firebase Cloud Messaging (FCM HTTP v1)** (`project_id`: `africrew`, Android package: `com.africrewapp`).
+
+### Register Device FCM Token (After Login / Token Refresh)
+- **Client:** `POST /api/v1/client/device-token` (`Bearer <client_token>`)
+- **Crew:** `POST /api/v1/crew/device-token` (`Bearer <crew_token>`)
+- **Request Body:**
+  ```json
+  {
+    "fcm_token": "<firebase_device_registration_token>",
+    "platform": "android",
+    "device_name": "Samsung Galaxy S24"
+  }
+  ```
+- **Success Response (`200 OK`):**
+  ```json
+  {
+    "status": true,
+    "message": "Device FCM token registered successfully.",
+    "device_token_id": 1,
+    "firebase_configured": true
+  }
+  ```
+
+### Unregister Device FCM Token (On Logout)
+- **Client:** `DELETE /api/v1/client/device-token`
+- **Crew:** `DELETE /api/v1/crew/device-token`
+- **Request Body:**
+  ```json
+  { "fcm_token": "<firebase_device_registration_token>" }
+  ```
+
+### Test Push Endpoint
+- **Client:** `POST /api/v1/client/notifications/test-push`
+- **Crew:** `POST /api/v1/crew/notifications/test-push`
+
+---
+
+## 6. Environment & Setup Checklist for React Native
 
 1. **Google Sign-In:**
    - Configure `GOOGLE_WEB_CLIENT_ID` as `webClientId` in Google Sign-In SDK so `idToken` is returned.

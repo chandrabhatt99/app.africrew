@@ -68,9 +68,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/support/tickets', [ClientMobileController::class, 'getSupportTickets']);
         Route::post('/support/tickets', [ClientMobileController::class, 'createSupportTicket']);
 
-        // Notifications
+        // Notifications & Firebase Push Device Tokens
         Route::get('/notifications', [ClientMobileController::class, 'getNotifications']);
         Route::post('/notifications/mark-read', [ClientMobileController::class, 'markNotificationRead']);
+        Route::post('/notifications/test-push', [\App\Http\Controllers\Api\DeviceTokenController::class, 'testClientPush']);
+        Route::post('/device-token', [\App\Http\Controllers\Api\DeviceTokenController::class, 'registerClientToken']);
+        Route::delete('/device-token', [\App\Http\Controllers\Api\DeviceTokenController::class, 'removeClientToken']);
 
         // Dashboard Summary Metrics
         Route::get('/dashboard', [ClientMobileController::class, 'getDashboardSummary']);
@@ -136,9 +139,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/support/tickets', [CrewMobileController::class, 'getSupportTickets']);
         Route::post('/support/tickets', [CrewMobileController::class, 'createSupportTicket']);
 
-        // Notifications
+        // Notifications & Firebase Push Device Tokens
         Route::get('/notifications', [CrewMobileController::class, 'getNotifications']);
         Route::post('/notifications/mark-read', [CrewMobileController::class, 'markNotificationRead']);
+        Route::post('/notifications/test-push', [\App\Http\Controllers\Api\DeviceTokenController::class, 'testCrewPush']);
+        Route::post('/device-token', [\App\Http\Controllers\Api\DeviceTokenController::class, 'registerCrewToken']);
+        Route::delete('/device-token', [\App\Http\Controllers\Api\DeviceTokenController::class, 'removeCrewToken']);
     });
 
     // ==========================================
@@ -147,6 +153,15 @@ Route::prefix('v1')->group(function () {
     Route::get('/categories-with-skills', [CategorySkillApiController::class, 'categoriesWithSkills']);
     Route::get('/categories/{category}/skills', [CategorySkillApiController::class, 'skillsByCategory']);
     Route::post('/admin/skills', [CategorySkillApiController::class, 'storeSkill']);
+
+    // ==========================================
+    // 4. LEGAL DOCUMENTS (TERMS & PRIVACY)
+    // ==========================================
+    Route::get('/legal', [\App\Http\Controllers\Api\LegalApiController::class, 'index']);
+    Route::get('/terms-conditions', [\App\Http\Controllers\Api\LegalApiController::class, 'terms']);
+    Route::get('/terms', [\App\Http\Controllers\Api\LegalApiController::class, 'terms']);
+    Route::get('/privacy-policy', [\App\Http\Controllers\Api\LegalApiController::class, 'privacy']);
+    Route::get('/privacy', [\App\Http\Controllers\Api\LegalApiController::class, 'privacy']);
 });
 
 /*
