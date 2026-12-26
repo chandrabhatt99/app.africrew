@@ -319,13 +319,6 @@ Route::prefix('payments/paystack')->name('payments.paystack.')->group(function (
     });
 });
 
-// Canonical Direct Profile URL: africrew.com/{username}
-Route::get('/{professional}', [ProfessionalController::class, 'publicShow'])
-    ->where('professional', '^(?!admin|api|client|professional|storage|images|css|js|build|terms|privacy|emails|contracts|referee|hire|join|users|messages|connect|support|symlink|payments|crew-select|categories|auth)[a-zA-Z0-9_\-]+$')
-    ->name('crew.show');
-
-
-
 // Public Google Play Store Account Deletion Page
 Route::get('/delete-account', function () {
     return view('delete-account');
@@ -342,3 +335,8 @@ Route::post('/delete-account', function (\Illuminate\Http\Request $request) {
 
     return back()->with('success', 'Your account deletion request has been received. Your account and personal data will be deleted within 7 business days.');
 })->name('account.delete.submit');
+
+// Canonical Direct Profile URL: africrew.com/{username}
+Route::get('/{professional}', [ProfessionalController::class, 'publicShow'])
+    ->where('professional', '^(?!admin|api|client|professional|storage|images|css|js|build|terms|privacy|emails|contracts|referee|hire|join|users|messages|connect|support|symlink|payments|crew-select|categories|auth|delete-account)[a-zA-Z0-9_\-]+$')
+    ->name('crew.show');
